@@ -325,6 +325,7 @@ function showRoom(room) {
     if (askEl) { askEl.remove(); askEl = null; if (!noteWasHidden && view === "table") $("note").hidden = false; }
   };
   const doodleUI = createDoodle(h, {
+    toast,
     onSave(targetId, strokes) {
       store.saveDoodle(room.id, targetId, strokes);
       toast(strokes.length ? "Розмальовано! За мить прокинеться…" : "Стерто!");

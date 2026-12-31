@@ -34,6 +34,7 @@ const svg = (markup) => {
 const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 const ICON_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_CAM = '<svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2.3"/></svg>';
 export const ICON_MARKER = '<svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19l-5 1 1-5L15.5 4.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2.4"/></svg>';
 
 const drawEraser = (g, x, y, s) => {
@@ -78,8 +79,70 @@ export function drawDoodle(g, strokes, alpha = 1) {
   g.restore();
 }
 
-/** Створює повноекранні вікна «Розмалювати сплячого» та «Дзеркало» у фірмовому стилі Котошапки. */
-export function createDoodle(h, { onSave, onWash }) {
+/** Генерує фото-листівку 1080×1350 із розмальованим сплячим котиком і написом «А я все-таки художник :)» (без імен друзів). */
+function renderArtPhoto(cat, strokes) {
+  const W = 1080, H = 1350;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+
+  // Яскравий фірмовий фон
+  g.fillStyle = "#2fcf9a";
+  g.fillRect(0, 0, W, H);
+
+  // Гірлянда вгорі
+  S(g, "M0,56 Q270,136 540,74 Q810,136 1080,56", null, 8, INK);
+  const gcols = ["#ff6b57", "#ffc93c", "#7fe0d4", "#ff9fd0", "#7a5cff"];
+  for (let i = 0; i < 9; i++) {
+    const u = (i + 0.5) / 9, gx = u * W, gy = 70 + Math.sin(u * Math.PI * 2) * 32 + 24;
+    O(g, gx, gy + 18, 22, 26, gcols[i % gcols.length], 6, INK);
+  }
+
+  // Біла полароїдна картка по центру
+  const px = 86, py = 160, pw = W - 172, ph = 1020;
+  B(g, px + 14, py + 18, pw, ph, "rgba(15,14,15,0.22)", 0, 44);
+  B(g, px, py, pw, ph, "#ffffff", 10, 44, INK);
+
+  // Внутрішнє вікно фото
+  const ix = px + 44, iy = py + 44, iw = pw - 88, ih = 720;
+  B(g, ix, iy, iw, ih, "#7a5cff", 8, 28, INK);
+  clip(g, () => { g.beginPath(); g.roundRect(ix + 4, iy + 4, iw - 8, ih - 8, 24); }, () => {
+    // Зірочки на фоні
+    for (const [sx, sy, sr] of [[110, 110, 14], [710, 130, 16], [170, 290, 10], [670, 310, 11]]) {
+      S(g, `M${ix + sx},${iy + sy - sr} l${sr * 0.3},${sr * 0.7} l${sr * 0.7},${sr * 0.3} l${-sr * 0.7},${sr * 0.3} l${-sr * 0.3},${sr * 0.7} l${-sr * 0.3},${-sr * 0.7} l${-sr * 0.7},${-sr * 0.3} l${sr * 0.7},${-sr * 0.3}Z`, "#fff6b8");
+    }
+    const half = Math.max(150, catSide(cat.look.size, 180), catSide(cat.look.size, 280), catSide(cat.look.size, 360));
+    const sc = Math.min(2.05, 360 / (half + 14));
+    on(g, 29, () => {
+      g.save();
+      g.translate(ix + iw / 2, iy + (cat.look.hat ? 250 : 210));
+      g.scale(sc, sc);
+      drawCat(cat.look);
+      drawFace(cat.look, { blink: true, look: [0, 0] });
+      drawDoodle(g, strokes, 1);
+      g.restore();
+    });
+    // Zzz біля сплячого котика
+    g.font = "900 54px Rubik,Arial"; g.textAlign = "center"; g.lineWidth = 12; g.lineJoin = "round"; g.strokeStyle = INK; g.fillStyle = "#fff6b8";
+    g.strokeText("z", ix + iw - 125, iy + 185); g.fillText("z", ix + iw - 125, iy + 185);
+    g.font = "900 74px Rubik,Arial";
+    g.strokeText("Z", ix + iw - 78, iy + 122); g.fillText("Z", ix + iw - 78, iy + 122);
+  });
+
+  // Підпис на полароїді
+  g.fillStyle = INK; g.font = "900 58px Rubik,Arial"; g.textAlign = "center";
+  g.fillText("А я все-таки художник :)", W / 2, py + 876);
+  g.fillStyle = "#5c5c5c"; g.font = "700 34px Rubik,Arial";
+  g.fillText("kotoshapka.ua", W / 2, py + 946);
+
+  // Декоративний підпис знизу
+  g.fillStyle = INK; g.font = "700 32px Rubik,Arial";
+  g.fillText("Котошапка · Новий рік 2027", W / 2, H - 72);
+  return c;
+}
+
+/** Створює повноекранні вікна «Розмалювати сплячого», «Фото-листівка» та «Дзеркало» у фірмовому стилі Котошапки. */
+export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
   const root = h("div", { className: "doodle-layer", hidden: true });
   document.body.appendChild(root);
   let raf = 0;
@@ -194,6 +257,12 @@ export function createDoodle(h, { onSave, onWash }) {
     });
 
     const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: close }, svg(ICON_BACK));
+    const camBtn = h("button", {
+      type: "button",
+      className: "d-circle d-right",
+      ariaLabel: "Сфотографувати",
+      onclick: () => openShot(cat, strokes)
+    }, svg(ICON_CAM));
 
     const syncTools = () => {
       undoBtn.disabled = !strokes.length;
@@ -245,7 +314,8 @@ export function createDoodle(h, { onSave, onWash }) {
         h("div", { className: "d-head" },
           h("h2", { textContent: `${cat.name} спить` }),
           h("p", { textContent: "Малюй пальцем · гортай кольори знизу" })
-        )
+        ),
+        camBtn
       ),
       h("div", { className: "d-stage" }, canvas),
       h("div", { className: "d-card d-paint-bar" },
@@ -255,6 +325,46 @@ export function createDoodle(h, { onSave, onWash }) {
     root.hidden = false;
     syncTools();
     raf = requestAnimationFrame(drawFrame);
+  }
+
+  /** Прев'ю фото розмальованого котика з кнопкою «Надіслати» й текстом «А я все-таки художник :)». */
+  function openShot(cat, strokes) {
+    cancelAnimationFrame(raf); raf = 0;
+    const photoCanvas = renderArtPhoto(cat, strokes);
+    const img = h("img", { className: "d-shot-img", alt: "А я все-таки художник :)", src: photoCanvas.toDataURL("image/jpeg", 0.92) });
+    let blob = null;
+    photoCanvas.toBlob((b) => { blob = b; }, "image/png");
+
+    const send = async () => {
+      if (!blob) return;
+      const file = new File([blob], "kotoshapka-hudozhnyk.png", { type: "image/png" });
+      const data = { files: [file], text: "А я все-таки художник :) https://www.instagram.com/kotoshapka.ua/" };
+      try { if (navigator.canShare?.(data)) return await navigator.share(data); } catch (e) { if (e?.name === "AbortError") return; }
+      const url = URL.createObjectURL(file);
+      h("a", { href: url, download: file.name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      toast("Фото збережено! Можна надіслати друзям.");
+    };
+
+    const backToPaint = () => openPaint(cat, strokes);
+    const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад до малювання", onclick: backToPaint }, svg(ICON_BACK));
+    const sendBtn = h("button", { type: "button", className: "main", textContent: "Надіслати", onclick: send });
+    const retBtn = h("button", { type: "button", className: "link", textContent: "Повернутися до малювання", onclick: backToPaint });
+
+    root.className = "doodle-layer doodle-shot";
+    root.replaceChildren(
+      h("div", { className: "d-top" },
+        back,
+        h("div", { className: "d-head" }, h("h2", { textContent: "Фото готове!" }))
+      ),
+      h("div", { className: "d-stage" }, img),
+      h("div", { className: "d-card d-mirror-card" },
+        h("p", { className: "hint", textContent: "Надішлеться з текстом «А я все-таки художник :)»" }),
+        sendBtn,
+        retBtn
+      )
+    );
+    root.hidden = false;
   }
 
   function openMirror(cat, strokes) {

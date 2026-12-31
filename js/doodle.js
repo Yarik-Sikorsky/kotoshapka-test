@@ -1,5 +1,5 @@
 // Розмалювати сплячого котика: екран малювання (вертикальний барабан фломастерів як у шахедах + окрема гумка), дзеркало та відмальовка штрихів.
-import { INK, drawCat, drawFace, on } from "./paint.js";
+import { INK, catSide, drawCat, drawFace, on } from "./paint.js";
 import { B, O, S, clip, path, put } from "./brush.js";
 
 export const PENS = [
@@ -90,7 +90,11 @@ export function createDoodle(h, { onSave, onWash }) {
     let labelUntil = performance.now() + 2600;
 
     const canvas = h("canvas", { className: "doodle-canvas-full" });
-    const CW = 390, CH = 520, CX = CW / 2 - 22, CY = 112, SC = 0.88;
+    const CW = 390, CH = 520;
+    // Автоматичний масштаб під усі 12 фігур котиків (зокрема пухких, кульок і качків), щоб не обрізало ні зліва, ні під барабаном справа
+    const half = Math.max(150, catSide(cat.look.size, 180), catSide(cat.look.size, 280), catSide(cat.look.size, 360));
+    const SC = Math.min(0.82, 134 / (half + 16));
+    const CX = 154, CY = cat.look.hat ? 148 : 126;
     const LIST_Y = 224, STEP = 74;
     canvas.width = CW * 2; canvas.height = CH * 2;
     const g = canvas.getContext("2d");

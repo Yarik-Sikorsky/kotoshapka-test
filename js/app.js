@@ -360,24 +360,16 @@ function showRoom(room) {
     hideAsk();
     const mkPen = () => { const s = h("span", { className: "d-ico", ariaHidden: "true" }); s.innerHTML = ICON_MARKER; return s; };
     const goPaint = () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); };
-    // Погоджений Варіант 1: біла хмарка над котиком із кнопками «Хай спить» і «Розмалювати»
-    askEl = h("div", { className: "paint-ask" },
-      h("b", { textContent: `${cat.name} спить…` }),
-      h("div", { className: "ask-row" },
-        h("button", { type: "button", textContent: "Хай спить", onclick: hideAsk }),
-        h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" }))
-      )
+    // Погоджена нижня біла картка в стилі #note (не перекриває котиків і зручна під великий палець)
+    askEl = h("div", { className: "paint-ask ask-note" },
+      h("div", { className: "ask-who" },
+        portrait(cat.look),
+        h("div", {}, h("b", { textContent: `${cat.name} заснув` }), h("small", { textContent: "Поки не бачить — можна розмалювати" }))
+      ),
+      h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" })),
+      h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: hideAsk })
     );
     document.body.appendChild(askEl);
-    if (cat.sx !== undefined) {
-      const bw = askEl.offsetWidth || 280, pad = 12;
-      const cx = Math.max(pad + bw / 2, Math.min(innerWidth - pad - bw / 2, cat.sx));
-      const cy = Math.max(120, cat.sy - 18);
-      askEl.style.left = `${cx}px`;
-      askEl.style.top = `${cy}px`;
-      const tail = Math.max(22, Math.min(bw - 22, bw / 2 + (cat.sx - cx)));
-      askEl.style.setProperty("--tail", `${tail}px`);
-    }
     askTimer = setTimeout(hideAsk, 7000);
   });
   const checkMirror = () => {

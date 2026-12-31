@@ -8,7 +8,7 @@ import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
 import { createWriting } from "./pyshe.js";
-import { createDoodle } from "./doodle.js";
+import { ICON_MARKER, createDoodle } from "./doodle.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
@@ -324,20 +324,45 @@ function showRoom(room) {
   const doodleUI = createDoodle(h, {
     onSave(targetId, strokes) {
       store.saveDoodle(room.id, targetId, strokes);
-      toast(strokes.length ? "Розмальовано! Хі-хі 🖍️" : "Стерто!");
+      toast(strokes.length ? "Розмальовано! За мить прокинеться…" : "Стерто!");
+      // У демо за 4,5 секунди розмальований друг прокидається, сусіди сміються, і він мило вмивається!
+      if (store.demo && strokes.length) {
+        const t1 = setTimeout(() => {
+          if (view !== "table") return;
+          scene.giggle(targetId);
+          const t2 = setTimeout(() => {
+            if (view !== "table") return;
+            scene.wash(targetId);
+            setTimeout(() => store.clearDoodle(room.id, targetId), 3500);
+          }, 1600);
+          cleanup.push(() => clearTimeout(t2));
+        }, 4500);
+        cleanup.push(() => clearTimeout(t1));
+      }
     },
     onWash() {
       scene.wash(me);
       store.clearDoodle(room.id, me);
-      toast("Чистенький котик! 🫧");
+      toast("Чистенький котик!");
+      // У демо також показуємо миле вмивання прямо на Софії за столом, щоб одразу було видно анімацію
+      if (store.demo && doodleMap.get("sofia4")?.length) {
+        const t = setTimeout(() => {
+          if (view !== "table") return;
+          scene.wash("sofia4");
+          setTimeout(() => store.clearDoodle(room.id, "sofia4"), 3500);
+        }, 500);
+        cleanup.push(() => clearTimeout(t));
+      }
     },
   });
   scene.onSleepTap((cat) => {
     if (view !== "table") return;
     hideAsk();
+    const ico = h("span", { className: "d-ico", ariaHidden: "true" });
+    ico.innerHTML = ICON_MARKER;
     askEl = h("div", { className: "paint-ask" },
-      h("b", { textContent: `${cat.name} спить… 💤` }),
-      h("button", { type: "button", textContent: "🖍️ Розмалювати!", onclick: () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); } })
+      h("b", { textContent: `${cat.name} спить…` }),
+      h("button", { type: "button", className: "main", onclick: () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); } }, ico, h("span", { textContent: "Розмалювати" }))
     );
     document.body.appendChild(askEl);
     askTimer = setTimeout(hideAsk, 5000);

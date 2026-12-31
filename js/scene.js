@@ -460,7 +460,7 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
       if (now > s.next + 140) s.next = now + 2200 + Math.random() * 4500;
       const up = s.hop + (calm ? 0 : Math.sin(sec * 1.3 + s.phase) * 0.8), at = at0 >= 0 && at0 < ALARM.calm ? [W / 2, 195] : target && target !== s ? [target.x, target.t] : final ? [W / 2, 90] : [W / 2, mine ? 760 : HAT], dx = at[0] - s.x, dy = at[1] - s.t - s.s * 70, d = Math.hypot(dx, dy) || 1;
       const pet = s.pet && now < s.pet.until ? s.pet : null, m = s.meal && at0 < 0 ? mealAt((now - s.meal) / 1000) : null;
-      const wAt = washing.get(s.id), wP = wAt ? (now - wAt) / 2600 : -1;
+      const wAt = washing.get(s.id), wP = wAt ? (now - wAt) / 3600 : -1;
       if (wP >= 1) washing.delete(s.id);
       const giggling = now < giggleUntil && giggleWho && s.id !== giggleWho && !(s.nap > 0.4) && !s.away && at0 < 0;
       const mood = wP >= 0 && wP < 1 ? "purr" : giggling ? "laugh" : (now < giggleUntil && s.id === giggleWho) ? "wide" : pet ? pet.mood : m?.mood ? m.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : bravo > 0.2 ? (s.phase % 3 === 0 ? "laugh" : "purr") : s.mood;
@@ -468,7 +468,7 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
       // Пише побажання: олівець ховається на час тривоги, оплесків, останньої хвилини й коли кіт кудись пішов
       const writes = stage === "table" && writers.includes(s.id) && !final && at0 < 0 && bravo < 0.05 && !s.trip && !s.away; if (writes && !s.pen) s.penAt = now;
       s.pen = calm ? Number(writes) : Math.min(1, Math.max(0, (s.pen ?? 0) + (writes ? 0.07 : -0.07))); if (s.pen) s.meal = null;
-      const asleep = stage === "table" && sleepers.includes(s.id) && !final && at0 < 0 && bravo < 0.05 && !s.trip && !s.away && !s.pen;
+      const asleep = stage === "table" && sleepers.includes(s.id) && !final && at0 < 0 && bravo < 0.05 && !s.trip && !s.away && !s.pen && !(wP >= 0 && wP < 1);
       s.nap = calm ? Number(asleep) : Math.min(1, Math.max(0, (s.nap ?? 0) + (asleep ? 0.05 : -0.08))); if (s.nap > 0.2) s.meal = null;
       const napDrop = s.nap * (14 + (calm ? 0 : Math.sin(sec * 2.1 + s.phase) * 3.5));
       const napTilt = s.nap * (((s.phase % 2 ? 1 : -1) * 0.08) + (calm ? 0 : Math.sin(sec * 2.1 + s.phase) * 0.02));
@@ -490,11 +490,15 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
         O(view, 6, 136 + b, 26, 20, s.look.col, 8);
       }
       if (wP >= 0 && wP < 1) {
-        const rx = calm ? 0 : Math.cos(sec * 11) * 16, ry = calm ? 0 : Math.sin(sec * 11) * 12;
-        S(view, `M108,210 Q84,132 ${40 + rx},${94 + ry} Q${12 + rx},${80 + ry} ${12 + rx},${110 + ry} Q${28 + rx},${154 + ry} 74,218 Z`, s.look.col, 8);
-        O(view, 24 + rx, 102 + ry, 28, 22, s.look.col, 8);
-        O(view, 74 + rx * 0.4, 72 - wP * 26, 11, 11, "rgba(185,240,255,0.85)", 4);
-        O(view, -46 - rx * 0.3, 52 - wP * 18, 8, 8, "rgba(255,248,184,0.9)", 3);
+        const a = sec * 9.5, rx = calm ? 0 : Math.cos(a) * 24, ry = calm ? 0 : Math.sin(a) * 18;
+        S(view, `M118,220 Q92,138 ${44 + rx},${96 + ry} Q10,${82 + ry} ${12 + rx},${114 + ry} Q28,160 80,226 Z`, s.look.col, 8);
+        O(view, 26 + rx, 104 + ry, 30, 23, s.look.col, 8);
+        // Мильні бульбашки й блискітки чистоти, що летять угору
+        const b1 = (wP * 2.2) % 1, b2 = (wP * 2.2 + 0.45) % 1;
+        O(view, 76 + rx * 0.5, 92 - b1 * 64, 13 * (1 - b1 * 0.4), 13 * (1 - b1 * 0.4), "rgba(185,240,255,0.88)", 4);
+        O(view, -52 - rx * 0.4, 84 - b2 * 56, 10 * (1 - b2 * 0.4), 10 * (1 - b2 * 0.4), "rgba(185,240,255,0.88)", 3.5);
+        S(view, `M${-64},${36 - b1 * 24} l5,-12 l5,12 l12,5 l-12,5 l-5,12 l-5,-12 l-12,-5Z`, "#fff8b8");
+        S(view, `M${68},${28 - b2 * 20} l4,-10 l4,10 l10,4 l-10,4 l-4,10 l-4,-10 l-10,-4Z`, "#ffffff");
       }
       if (s.nap > 0.2) naps.push([s, s.x, s.t - up + napDrop]);
       s.arm = 0; s.held = null;
@@ -637,7 +641,7 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
       seats.filter((s) => s.id !== who && !s.away && !(s.nap > 0.4)).slice(0, 3).forEach((s, i) => setTimeout(() => say(s, lines[i % lines.length]), i * 320));
     },
     /** Миле вмивання лапкою, яке бачать усі за столом. */
-    wash(id) { const s = seats.find((x) => x.id === id); washing.set(id, performance.now()); if (s) say(s, "Вмивається… 🫧"); },
+    wash(id) { const s = seats.find((x) => x.id === id); washing.set(id, performance.now()); if (s) say(s, "Вмивається…"); },
     /** Коли натиснули на сплячого котика. */
     onSleepTap(f) { onSleepTap = f; },
     /** Друг дописав: його записка летить у шапку. */

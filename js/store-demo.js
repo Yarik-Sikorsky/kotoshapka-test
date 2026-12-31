@@ -53,7 +53,7 @@ export function createStore() {
         room: { id, title, drawAt, ownerId: ME }, watchers: new Set(),
         people: new Map(Object.entries(friends)),
         gifts: new Map([["taras1", [1]]]), // у демо Тарас уже пригостив котика
-        doodles: new Map([[ME, SAMPLE_DOODLE]]), // у демо гравець щоразу заходить розмальованим
+        doodles: new Map([[ME, SAMPLE_DOODLE], ["sofia4", SAMPLE_DOODLE]]), // у демо ви й Софія вже розмальовані, щоб одразу показати і дзеркало, і миле вмивання за столом
         cards: new Map(samples.map(([authorId, text, signature], i) => ["s" + i, { id: "s" + i, authorId, text, signature }])),
       });
       return id;

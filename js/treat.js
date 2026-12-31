@@ -6,8 +6,8 @@ import { MAX_GIFTS, WISHES } from "./gifts.js";
 import { makeWays } from "./ways.js";
 
 const JAR = "https://send.monobank.ua/jar/8hN4oJRtaH"; // банка власника гри
-const TEXT_1 = "Я котик, який розробив гру «Котошапка»";
-const TEXT_2 = "А ще цей котик трохи військовий, тому, якщо гра потішила тебе, можеш подякувати донатом на потреби мого екіпажу.";
+const TEXT_1 = "Я котик, який розробив гру «Котошапка».";
+const TEXT_2 = "А ще цей котик трохи військовий — якщо гра потішила тебе, підтримай донатом потреби мого екіпажу. Дякуємо ❤️";
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => t * t * (3 - 2 * t), drop = (t) => t * t;
 const TURN = "hat-exit"; // який вихід був останнім, пам'ятає браузер
@@ -203,8 +203,8 @@ export function mountTreat(host, onWish, mine, owe) {
   async function open() {
     if (isOpen()) return; stop(); const from = pose; tidy(); feel("calm");
     if (owe.get()) { answered = glad = true; root.classList.add("open"); jar.classList.add("full"); pick(); at.r = 0; Object.assign(at, SIT()); return react(mine().length); } // уже пригостила, а листочка не обрала
-    if (mine().length) fill(el("p", "t-text", "Підтримай наш екіпаж ще раз, і відкриєш ще одне таємне побажання."), link("Підтримати екіпаж", treat), el("p", "t-small", "Дякуємо ❤️"));
-    else fill(el("p", "t-text", TEXT_1), el("p", "t-text", TEXT_2), link("Підтримати екіпаж", treat), el("p", "t-small", "Дякуємо ❤️"));
+    if (mine().length) fill(el("p", "t-text", "Підтримай наш екіпаж ще раз, і відкриєш ще одне таємне побажання. Дякуємо ❤️"), link("Підтримати екіпаж", treat));
+    else fill(el("p", "t-text", TEXT_1), el("p", "t-text", TEXT_2), link("Підтримати екіпаж", treat));
     root.classList.add("open"); jar.classList.remove("full"); const way = turn % ways.count;
     if (from === "hang") { board = way === 0; turn = (way + 1) % ways.count; try { localStorage.setItem(TURN, turn); } catch { /* не страшно */ } }
     if (from !== "hang") { feel("joy"); pose = "walk"; dir = SIT().x < at.x ? -1 : 1; at.r = 0; if (!await move(SIT(), 1000, soft)) return; } // передумали: прямо до банки

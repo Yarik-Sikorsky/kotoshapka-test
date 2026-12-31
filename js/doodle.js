@@ -36,11 +36,13 @@ const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill
 const ICON_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const ICON_MARKER = '<svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19l-5 1 1-5L15.5 4.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2.4"/></svg>';
 
-const eraserSvg = () => `<svg viewBox="0 0 40 48">
-  <rect x="6" y="6" width="28" height="36" rx="7" fill="#ff9fb8" stroke="#0f0e0f" stroke-width="2.6"/>
-  <path d="M6 25h28v10a7 7 0 0 1-7 7H13a7 7 0 0 1-7-7V25z" fill="#68a8ff" stroke="#0f0e0f" stroke-width="2.6"/>
-  <path d="M12 12v8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
-</svg>`;
+const drawEraser = (g, x, y, s) => {
+  put(g, x, y, s, () => {
+    B(g, -13, -16, 26, 32, "#ff9fb8", 2.8, 6);
+    S(g, "M-13,2 H13 V10 Q13,16 7,16 H-7 Q-13,16 -13,10 Z", "#68a8ff", 2.8);
+    path(g, "M-7,-10 V-2", null, 2.4, "rgba(255,255,255,0.75)");
+  }, -0.15);
+};
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -95,6 +97,7 @@ export function createDoodle(h, { onSave, onWash }) {
     const SC = Math.min(0.86, 170 / (half + 14));
     const CX = CW / 2, CY = cat.look.hat ? 136 : 114;
     const WHEEL_Y = CH - 52, STEP = 74;
+    const ER_X = CW - 40, ER_Y = WHEEL_Y - 82, ER_R = 27; // завжди над правим краєм барабана, без накладання на будь-якому екрані
     canvas.width = CW * 2; canvas.height = CH * 2;
     const g = canvas.getContext("2d");
 
@@ -120,6 +123,12 @@ export function createDoodle(h, { onSave, onWash }) {
       e.preventDefault();
       canvas.setPointerCapture?.(e.pointerId);
       const sp = toScene(e);
+      // Кругла кнопка стирачки в правому нижньому куті над барабаном
+      if (Math.hypot(sp[0] - ER_X, sp[1] - ER_Y) <= ER_R + 8) {
+        erasing = !erasing;
+        syncTools();
+        return;
+      }
       // Нижня зона: горизонтальне прокручування барабана фломастерів (як у шахедах!)
       if (sp[1] > CH - 102) {
         pick = { id: e.pointerId, x0: sp[0], from: scroll, moved: 0 };
@@ -170,14 +179,6 @@ export function createDoodle(h, { onSave, onWash }) {
       if (Math.abs(d) > 3) choose(chosen + Math.sign(d));
     }, { passive: true });
 
-    const eraseBtn = h("button", {
-      type: "button",
-      className: "d-erase-btn",
-      ariaLabel: "Стирачка",
-      ariaPressed: "false",
-      onclick: () => { erasing = !erasing; syncTools(); }
-    }, svg(eraserSvg()));
-
     const undoBtn = h("button", {
       type: "button",
       className: "d-undo",
@@ -195,7 +196,6 @@ export function createDoodle(h, { onSave, onWash }) {
     const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: close }, svg(ICON_BACK));
 
     const syncTools = () => {
-      eraseBtn.ariaPressed = String(erasing);
       undoBtn.disabled = !strokes.length;
     };
 
@@ -212,6 +212,11 @@ export function createDoodle(h, { onSave, onWash }) {
         drawDoodle(g, strokes, 1);
         g.restore();
       });
+
+      // Кругла стирачка в правому куті гарантовано вище барабана фломастерів
+      O(g, ER_X, ER_Y + 3, ER_R, ER_R, "rgba(15,14,15,0.18)");
+      O(g, ER_X, ER_Y, ER_R, ER_R, erasing ? "#ffc93c" : "#ffffff", erasing ? 5 : 3.5, INK);
+      drawEraser(g, ER_X, ER_Y, erasing ? 0.92 : 0.84);
 
       // Горизонтальний барабан фломастерів знизу (без текстових підписів кольорів)
       const dimWheel = erasing ? 0.45 : 1;
@@ -244,7 +249,6 @@ export function createDoodle(h, { onSave, onWash }) {
       ),
       h("div", { className: "d-stage" }, canvas),
       h("div", { className: "d-card d-paint-bar" },
-        eraseBtn,
         h("div", { className: "duo" }, undoBtn, doneBtn)
       )
     );

@@ -160,6 +160,11 @@ export function createChatUI(h, { onSend }) {
       if (!visible || !myCatEl?.isConnected) return;
       const r = myCatEl.getBoundingClientRect();
       if (!r.width) return;
+      const noteEl = document.getElementById("note");
+      if (noteEl) {
+        const nh = Math.round(noteEl.getBoundingClientRect().height);
+        if (nh > 100) panel.style.minHeight = `${nh}px`;
+      }
       const cx = r.left + r.width * 0.5;
       toggleBtn.style.left = `${Math.round(cx - 28)}px`;
       toggleBtn.style.top = `${Math.round(r.top - 58)}px`;

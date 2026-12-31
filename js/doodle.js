@@ -91,7 +91,7 @@ export function createDoodle(h, { onSave, onWash }) {
 
     const canvas = h("canvas", { className: "doodle-canvas-full" });
     const CW = 390, CH = 520, CX = CW / 2 - 22, CY = 112, SC = 0.88;
-    const LIST_Y = 250, STEP = 76;
+    const LIST_Y = 224, STEP = 74;
     canvas.width = CW * 2; canvas.height = CH * 2;
     const g = canvas.getContext("2d");
 
@@ -251,8 +251,7 @@ export function createDoodle(h, { onSave, onWash }) {
       h("div", { className: "d-stage" }, canvas),
       h("div", { className: "d-card d-paint-bar" },
         eraseBtn,
-        undoBtn,
-        doneBtn
+        h("div", { className: "duo" }, undoBtn, doneBtn)
       )
     );
     root.hidden = false;

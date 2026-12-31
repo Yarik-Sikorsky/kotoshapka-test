@@ -357,7 +357,12 @@ export function createScene(canvas) {
   }
   function tap(s) {
     const now = performance.now();
-    if ((s.nap ?? 0) > 0.5) { grumble(s, now); onSleepTap({ id: s.id, name: s.name, look: s.look }); return; }
+    if ((s.nap ?? 0) > 0.5) {
+      grumble(s, now);
+      const r = canvas.getBoundingClientRect();
+      onSleepTap({ id: s.id, name: s.name, look: s.look, sx: r.left + (s.x / W) * r.width, sy: r.top + (s.t / H) * r.height });
+      return;
+    }
     s.taps = (s.taps ?? []).filter((t) => now - t < 3000); s.taps.push(now);
     hush();
     const tired = s.taps.length > 4;

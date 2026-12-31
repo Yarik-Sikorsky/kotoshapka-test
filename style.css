@@ -212,16 +212,32 @@ body:is([data-lit]:not([data-mini]),[data-street]):is([data-tone=table],[data-to
 .tools .duo .main{grid-column:1/-1}.fotocard .dot{flex:none;width:64px;height:64px;margin:0 6px;border-radius:50%;background:#fff;border:6px solid var(--ink)}.fotocard{display:flex;align-items:center;gap:16px;width:100%;min-height:0;margin:0 0 14px;padding:12px 14px 12px 12px;border:3px solid var(--ink);border-radius:20px;background:var(--yellow);color:var(--ink);text-align:left}.fan{position:relative;width:128px;height:108px;flex:none}.fan img{position:absolute;height:100px;top:4px;border:2px solid var(--ink);border-radius:4px;background:#2b2a2b}.fan img:nth-child(1){left:0;transform:rotate(-5deg)}.fan img:nth-child(2){left:68px;transform:rotate(4deg)}.fan img:not([src]){visibility:hidden}.fotocard b{display:block;font-size:19px}.fotocard small{display:block;font-weight:500;font-size:14px;line-height:1.25;margin-top:3px}
 @media(max-height:700px){.tools .looks button{height:62px}.tools .looks img{height:48px}.snap{width:min(100%,380px,(100dvh - 276px)*.8)}}
 @media(prefers-reduced-motion:reduce){.snap.ready,.flash.on,.count.pop{animation:none}}
-/* Пропозиція розмалювати сплячого котика (біла хмарка з хвостиком, як #ask) */
-.paint-ask{position:fixed;left:50%;bottom:min(40vh,284px);translate:-50% 0;z-index:26;background:#fff;color:var(--ink);border-radius:24px;padding:14px 14px 12px;display:grid;gap:10px;width:min(300px,88vw);text-align:center;box-shadow:0 12px 30px #0f0e0f38;animation:pop .32s cubic-bezier(.3,1.5,.5,1)}
-.paint-ask::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-8px;border:solid transparent;border-width:12px 10px 0;border-top-color:#fff}
+/* Пропозиція розмалювати сплячого котика: 4 варіанти для порівняння наживо */
+.paint-ask{position:fixed;z-index:26;background:#fff;color:var(--ink);border-radius:24px;padding:14px 14px 12px;display:grid;gap:10px;width:min(286px,86vw);text-align:center;box-shadow:0 12px 30px #0f0e0f38;transform:translate(-50%,-100%);animation:pop .28s cubic-bezier(.3,1.5,.5,1)}
+.paint-ask::after{content:"";position:absolute;left:var(--tail,50%);bottom:-11px;margin-left:-8px;border:solid transparent;border-width:12px 10px 0;border-top-color:#fff}
 .paint-ask b{font-size:16px;font-weight:900;letter-spacing:-.02em;padding:0 28px}
 .paint-ask .ask-x{position:absolute;right:8px;top:8px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--field);color:var(--ink);display:grid;place-items:center}
 .paint-ask .ask-x .d-ico{width:16px;height:16px}
 .paint-ask .ask-row{display:grid;grid-template-columns:1fr 1.35fr;gap:8px}
 .paint-ask .ask-row button{min-height:44px;padding:6px 10px;font-size:14px;border-radius:15px}
-.paint-ask .main{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.paint-ask .main{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;font-size:15px;border-radius:16px}
 .paint-ask .main .d-ico{width:17px;height:17px}
+.paint-ask.ask-v2{width:min(234px,78vw)}
+/* Варіант 3: нижня біла картка в стилі #note */
+.paint-ask.ask-note{left:16px!important;right:16px;top:auto!important;bottom:16px;width:auto;max-width:440px;margin:0 auto;transform:none;border-radius:30px;padding:20px 20px 14px;text-align:left;gap:12px}
+.paint-ask.ask-note::after{display:none}
+.paint-ask.ask-note .ask-who{display:flex;align-items:center;gap:12px}
+.paint-ask.ask-note .ask-who .face{width:52px;height:52px;border-radius:50%;flex:none}
+.paint-ask.ask-note .ask-who b{padding:0;font-size:19px;display:block}
+.paint-ask.ask-note .ask-who small{display:block;font-size:14px;color:var(--soft);font-weight:500;margin-top:2px}
+.paint-ask.ask-note .main{min-height:54px;border-radius:20px;font-size:17px}
+.paint-ask.ask-note .link{justify-self:center;color:var(--soft);font-size:15px;min-height:38px}
+/* Варіант 4: компактна пілюля + круглий хрестик над котиком */
+.paint-ask.ask-pill{background:none;box-shadow:none;padding:0;width:auto;display:flex;align-items:center;gap:8px;border-radius:0}
+.paint-ask.ask-pill::after{display:none}
+.paint-ask.ask-pill .main{width:auto;min-height:46px;padding:6px 18px;border-radius:99px;box-shadow:0 8px 22px #0f0e0f38}
+.paint-ask.ask-pill .pill-x{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;box-shadow:0 8px 22px #0f0e0f33;flex:none}
+.paint-ask.ask-pill .pill-x .d-ico{width:19px;height:19px}
 /* Повноекранні вікна малювання та дзеркала — точно в системі Котошапки */
 .doodle-layer{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;justify-content:space-between;padding:12px 16px max(16px,env(safe-area-inset-bottom))}
 .doodle-layer[hidden]{display:none}

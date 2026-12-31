@@ -359,21 +359,55 @@ function showRoom(room) {
   scene.onSleepTap((cat) => {
     if (view !== "table") return;
     hideAsk();
-    const withX = (askVariant++ % 2) === 1;
-    const ico = h("span", { className: "d-ico", ariaHidden: "true" });
-    ico.innerHTML = ICON_MARKER;
-    const xIco = h("span", { className: "d-ico", ariaHidden: "true" });
-    xIco.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
-    const parts = [
-      h("b", { textContent: `${cat.name} спить…` }),
-      h("div", { className: "ask-row" },
-        h("button", { type: "button", textContent: "Хай спить", onclick: hideAsk }),
-        h("button", { type: "button", className: "main", onclick: () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); } }, ico, h("span", { textContent: "Розмалювати" }))
-      )
-    ];
-    if (withX) parts.unshift(h("button", { type: "button", className: "ask-x", ariaLabel: "Закрити", onclick: hideAsk }, xIco));
-    askEl = h("div", { className: "paint-ask" }, ...parts);
+    const kind = askVariant++ % 4;
+    const mkPen = () => { const s = h("span", { className: "d-ico", ariaHidden: "true" }); s.innerHTML = ICON_MARKER; return s; };
+    const mkX = () => { const s = h("span", { className: "d-ico", ariaHidden: "true" }); s.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>'; return s; };
+    const goPaint = () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); };
+
+    if (kind === 0) {
+      // 1. Хмарка над котиком: «Хай спить» + «Розмалювати»
+      askEl = h("div", { className: "paint-ask" },
+        h("b", { textContent: `${cat.name} спить…` }),
+        h("div", { className: "ask-row" },
+          h("button", { type: "button", textContent: "Хай спить", onclick: hideAsk }),
+          h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" }))
+        )
+      );
+    } else if (kind === 1) {
+      // 2. Хмарка над котиком: «Розмалювати» + хрестик (без «Хай спить»)
+      askEl = h("div", { className: "paint-ask ask-v2" },
+        h("button", { type: "button", className: "ask-x", ariaLabel: "Закрити", onclick: hideAsk }, mkX()),
+        h("b", { textContent: `${cat.name} спить…` }),
+        h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" }))
+      );
+    } else if (kind === 2) {
+      // 3. Нижня біла картка в стилі #note із портретом сплячого котика
+      askEl = h("div", { className: "paint-ask ask-note" },
+        h("div", { className: "ask-who" },
+          portrait(cat.look),
+          h("div", {}, h("b", { textContent: `${cat.name} заснув` }), h("small", { textContent: "Поки не бачить — можна розмалювати" }))
+        ),
+        h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" })),
+        h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: hideAsk })
+      );
+    } else {
+      // 4. Компактна пілюля «Розмалювати» + круглий хрестик над котиком
+      askEl = h("div", { className: "paint-ask ask-pill" },
+        h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" })),
+        h("button", { type: "button", className: "pill-x", ariaLabel: "Закрити", onclick: hideAsk }, mkX())
+      );
+    }
     document.body.appendChild(askEl);
+    // Позиціонуємо хмарку й пілюлю точно над котиком (не виходячи за межі екрана)
+    if (kind !== 2 && cat.sx !== undefined) {
+      const bw = askEl.offsetWidth || 240, pad = 12;
+      const cx = Math.max(pad + bw / 2, Math.min(innerWidth - pad - bw / 2, cat.sx));
+      const cy = Math.max(120, cat.sy - 18);
+      askEl.style.left = `${cx}px`;
+      askEl.style.top = `${cy}px`;
+      const tail = Math.max(22, Math.min(bw - 22, bw / 2 + (cat.sx - cx)));
+      askEl.style.setProperty("--tail", `${tail}px`);
+    }
     askTimer = setTimeout(hideAsk, 7000);
   });
   const checkMirror = () => {

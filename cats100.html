@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Котошапка · Тест до 100 котиків</title>
+<title>Котошапка · Тест до 70 котиків (Стіл + Вікно)</title>
 <style>
 @font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url(fonts/rubik-cyrillic-500.woff2) format("woff2")}
 @font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(fonts/rubik-cyrillic-700.woff2) format("woff2")}
@@ -11,18 +11,24 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#7a5cff;font:500 15px/1.25 Rubik,Arial,sans-serif;color:#0f0e0f}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
-.top{position:fixed;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none;z-index:5}
-.badge{background:#fff;color:#0f0e0f;border-radius:99px;padding:7px 14px;font-weight:800;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
-.fps{background:rgba(15,14,15,.72);color:#ffc93c;border-radius:99px;padding:7px 12px;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+.top{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:8}
+.scene-switch{display:flex;background:rgba(15,14,15,.72);padding:3px;border-radius:99px;gap:2px}
+.scene-switch button{border:0;border-radius:99px;background:none;color:#fff;font:800 13px Rubik,Arial,sans-serif;padding:7px 13px;cursor:pointer}
+.scene-switch button[aria-pressed="true"]{background:#ffc93c;color:#0f0e0f}
+.meta{display:flex;align-items:center;gap:6px;pointer-events:none}
+.badge{background:#fff;color:#0f0e0f;border-radius:99px;padding:7px 12px;font-weight:800;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.fps{background:rgba(15,14,15,.72);color:#ffc93c;border-radius:99px;padding:7px 10px;font-weight:800;font-size:12px;font-variant-numeric:tabular-nums}
 .nav-bar{position:fixed;top:56px;left:12px;right:12px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;z-index:6}
 .nav-bar button{border:2px solid #0f0e0f;border-radius:99px;background:rgba(255,255,255,.92);color:#0f0e0f;font:800 12px Rubik,Arial,sans-serif;padding:6px 12px;cursor:pointer}
 .nav-bar button[aria-pressed="true"]{background:#0f0e0f;color:#ffc93c}
 .panel{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:460px;margin:0 auto;background:#fff;border-radius:26px;padding:14px 16px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28);display:grid;gap:10px;z-index:10}
-.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.modes{display:grid;gap:5px}
+.modes.m4{grid-template-columns:repeat(4,1fr)}
+.modes.m3{grid-template-columns:repeat(3,1fr)}
 .modes button{border:0;border-radius:14px;background:#f0f0f0;color:#0f0e0f;font:700 12px/1.15 Rubik,Arial,sans-serif;padding:9px 4px;cursor:pointer}
 .modes button[aria-pressed="true"]{background:#0f0e0f;color:#fff}
 .slider-row{display:flex;align-items:center;gap:10px}
-.slider-row b{font-size:18px;font-weight:900;min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
+.slider-row b{font-size:18px;font-weight:900;min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{flex:1;height:8px;accent-color:#0f0e0f;cursor:pointer}
 .presets{display:flex;gap:6px;justify-content:space-between}
 .presets button{flex:1;border:0;border-radius:12px;background:#f0f0f0;color:#0f0e0f;font:700 13px Rubik,Arial,sans-serif;padding:7px 0;cursor:pointer}
@@ -33,56 +39,60 @@ input[type=range]{flex:1;height:8px;accent-color:#0f0e0f;cursor:pointer}
 <body>
 <canvas id="c"></canvas>
 <div class="top">
-  <span class="badge" id="countBadge">Котиків: 70</span>
-  <span class="fps" id="fpsBadge">60 FPS</span>
+  <div class="scene-switch" id="sceneSwitch">
+    <button type="button" data-s="table" aria-pressed="true">За столом</button>
+    <button type="button" data-s="window" aria-pressed="false">Біля вікна</button>
+  </div>
+  <div class="meta">
+    <span class="badge" id="countBadge">70</span>
+    <span class="fps" id="fpsBadge">60 FPS</span>
+  </div>
 </div>
 <div class="nav-bar" id="navBar"></div>
 
 <div class="panel">
-  <div class="modes" id="modes">
-    <button type="button" data-m="all" aria-pressed="true">Усі (1–100)</button>
-    <button type="button" data-m="rows" aria-pressed="false">Ряди ↑↓</button>
-    <button type="button" data-m="long" aria-pressed="false">Стіл ◀▶</button>
-    <button type="button" data-m="tables" aria-pressed="false">Столики</button>
-  </div>
+  <div class="modes m4" id="modes"></div>
   <div class="slider-row">
-    <input id="rng" type="range" min="1" max="100" value="70">
+    <input id="rng" type="range" min="1" max="70" value="70">
     <b id="val">70</b>
   </div>
   <div class="presets" id="presets">
     <button type="button" data-n="6">6</button>
-    <button type="button" data-n="20">20</button>
-    <button type="button" data-n="40">40</button>
+    <button type="button" data-n="15">15</button>
+    <button type="button" data-n="30">30</button>
+    <button type="button" data-n="50">50</button>
     <button type="button" data-n="70" aria-pressed="true">70</button>
-    <button type="button" data-n="100">100</button>
   </div>
-  <div class="hint" id="hint">Усі котики на одному екрані — зменшуються автоматично</div>
+  <div class="hint" id="hint"></div>
 </div>
 
 <script type="module">
 import { INK, drawCat, drawFace, drawPaw, drawRadio, garland, on, pawAt, radioAt } from "./js/paint.js";
-import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawTableOf, drawTreeOf, hangOf, paneOf } from "./js/rooms.js";
+import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawTableOf, drawTreeOf, drawView, hangOf, paneOf } from "./js/rooms.js";
 import { drawSky } from "./js/view.js";
+import { drawBackCat } from "./js/gaze.js";
 import { seat } from "./js/scene.js";
 import { lookOf, randomCat } from "./js/cats.js";
-import { B } from "./js/brush.js";
+import { B, S, path } from "./js/brush.js";
 
 const NAMES = ["Макс","Софія","Денис","Оля","Тарас","Іра","Андрій","Настя","Богдан","Юля","Роман","Катя","Діма","Аня","Влад","Віка","Саша","Марія","Ігор","Олена","Павло","Даша","Коля","Леся"];
 let seed = 42;
 const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 13), 1540483477) >>> 0) / 4294967296);
 
-// Генеруємо 100 котиків і кешуємо їхні спрайти, як у справжній грі (для 60 FPS!)
-const ALL = Array.from({ length: 100 }, (_, i) => {
+// Генеруємо 70 котиків + кешуємо спрайти спереду і зі спини (для 60 FPS!)
+const ALL = Array.from({ length: 70 }, (_, i) => {
   const look = lookOf(randomCat(rnd));
   const sp = document.createElement("canvas");
   sp.width = 240; sp.height = 360;
   const sg = sp.getContext("2d");
-  on(sg, 29, () => {
-    sg.save(); sg.translate(120, 70); sg.scale(0.55, 0.55);
-    drawCat(look);
-    sg.restore();
-  });
-  return { id: i, name: NAMES[i % NAMES.length], look, sp, phase: rnd() * 6.28 };
+  on(sg, 29, () => { sg.save(); sg.translate(120, 70); sg.scale(0.55, 0.55); drawCat(look); sg.restore(); });
+
+  const bsp = document.createElement("canvas");
+  bsp.width = 260; bsp.height = 360;
+  const bg = bsp.getContext("2d");
+  on(bg, 29, () => { bg.save(); bg.translate(130, 76); bg.scale(0.52, 0.52); drawBackCat(bg, look, Math.sin(i)); bg.restore(); });
+
+  return { id: i, name: NAMES[i % NAMES.length], look, sp, bsp, phase: rnd() * 6.28 };
 });
 
 const canvas = document.getElementById("c");
@@ -92,9 +102,24 @@ const val = document.getElementById("val");
 const countBadge = document.getElementById("countBadge");
 const fpsBadge = document.getElementById("fpsBadge");
 const navBar = document.getElementById("navBar");
+const modesEl = document.getElementById("modes");
 const hintEl = document.getElementById("hint");
 
-let count = 70, mode = "all", page = 0, pan = 0, drag = null;
+const TABLE_MODES = [
+  ["all", "Усі (1–70)"],
+  ["rows", "Ряди ↑↓"],
+  ["long", "Стіл ◀▶"],
+  ["tables", "Столики"]
+];
+const WINDOW_MODES = [
+  ["crowd", "Натовп (усі)"],
+  ["compact", "4 + «Ще +N»"],
+  ["limit", "Ліміт (6)"]
+];
+
+let sceneMode = "table"; // "table" | "window"
+let tMode = "all", wMode = "crowd";
+let count = 70, page = 0, pan = 0, drag = null;
 const H = 844;
 let W = 390, DPR = Math.min(devicePixelRatio || 1, 2);
 
@@ -107,15 +132,36 @@ function resize() {
 resize();
 addEventListener("resize", resize);
 
+function renderModeButtons() {
+  const list = sceneMode === "table" ? TABLE_MODES : WINDOW_MODES;
+  const active = sceneMode === "table" ? tMode : wMode;
+  modesEl.className = `modes m${list.length}`;
+  modesEl.replaceChildren(...list.map(([id, title]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = title;
+    b.setAttribute("aria-pressed", String(id === active));
+    b.onclick = () => {
+      if (sceneMode === "table") { tMode = id; page = 0; pan = 0; }
+      else { wMode = id; }
+      renderModeButtons(); updateNav();
+    };
+    return b;
+  }));
+}
+
 function updateNav() {
   navBar.replaceChildren();
-  if (mode === "all") {
-    hintEl.textContent = count > 24
-      ? `Усі ${count} на екрані: імена ховаються, щоб не перекривати мордочки`
-      : `Усі ${count} котиків на одному екрані`;
+  if (sceneMode === "window") {
+    if (wMode === "crowd") hintEl.textContent = `Усі ${count} котиків біля вікна — багато рядів вушок, небо вгорі вільне`;
+    else if (wMode === "compact") hintEl.textContent = count > 5 ? `Видно вас і 4 сусідів + пілюля «Ще +${count - 5} тут» (60 FPS)` : `Усі ${count} котиків біля вікна`;
+    else hintEl.textContent = count > 6 ? `Біля вікна максимум 6 — 7-му показується «Біля вікна вже тісно!»` : `Біля вікна ${count} із 6 — місце ще є!`;
     return;
   }
-  if (mode === "rows") {
+  if (tMode === "all") {
+    hintEl.textContent = count > 24 ? `Усі ${count} на екрані: імена ховаються, щоб не перекривати мордочки` : `Усі ${count} котиків за столом`;
+    return;
+  }
+  if (tMode === "rows") {
     const per = W > 700 ? 20 : 15;
     const pages = Math.max(1, Math.ceil(count / per));
     page = Math.min(page, pages - 1);
@@ -129,11 +175,11 @@ function updateNav() {
     }
     return;
   }
-  if (mode === "tables") {
+  if (tMode === "tables") {
     const per = W > 700 ? 20 : 14;
     const pages = Math.max(1, Math.ceil(count / per));
     page = Math.min(page, pages - 1);
-    hintEl.textContent = `Спільна шапка на всіх ${count}, але розсаджені по ${per} за столиком`;
+    hintEl.textContent = `Спільна шапка на всіх ${count}, розсаджені по ${per} за столиком`;
     for (let i = 0; i < pages; i++) {
       const b = document.createElement("button");
       b.textContent = `Стіл ${i + 1}`;
@@ -143,7 +189,7 @@ function updateNav() {
     }
     return;
   }
-  if (mode === "long") {
+  if (tMode === "long") {
     hintEl.textContent = "Проводь пальцем вліво / вправо по котиках, щоб гортати довгий стіл!";
     const maxPan = Math.max(0, Math.ceil(count / 2) * 86 - W + 40);
     pan = Math.max(0, Math.min(maxPan, pan));
@@ -156,12 +202,12 @@ function updateNav() {
 
 // Свайп для довгого столу
 canvas.addEventListener("pointerdown", (e) => {
-  if (mode !== "long") return;
+  if (sceneMode !== "table" || tMode !== "long") return;
   drag = { x: e.clientX, pan0: pan };
   canvas.setPointerCapture?.(e.pointerId);
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!drag || mode !== "long") return;
+  if (!drag) return;
   const maxPan = Math.max(0, Math.ceil(count / 2) * 86 - W + 40);
   pan = Math.max(0, Math.min(maxPan, drag.pan0 - (e.clientX - drag.x) * (W / innerWidth)));
 });
@@ -169,20 +215,19 @@ canvas.addEventListener("pointerup", () => { drag = null; });
 canvas.addEventListener("pointercancel", () => { drag = null; });
 
 function setCount(n) {
-  count = Math.max(1, Math.min(100, Number(n)));
-  rng.value = count;
-  val.textContent = count;
-  countBadge.textContent = `Котиків: ${count}`;
+  count = Math.max(1, Math.min(70, Number(n)));
+  rng.value = count; val.textContent = count;
+  countBadge.textContent = `${count} кот.`;
   document.querySelectorAll("#presets button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === count)));
   updateNav();
 }
 rng.oninput = () => setCount(rng.value);
 document.querySelectorAll("#presets button").forEach((b) => { b.onclick = () => setCount(b.dataset.n); });
-document.querySelectorAll("#modes button").forEach((b) => {
+document.querySelectorAll("#sceneSwitch button").forEach((b) => {
   b.onclick = () => {
-    mode = b.dataset.m; page = 0; pan = 0;
-    document.querySelectorAll("#modes button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    updateNav();
+    sceneMode = b.dataset.s; page = 0; pan = 0;
+    document.querySelectorAll("#sceneSwitch button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderModeButtons(); updateNav();
   };
 });
 
@@ -194,11 +239,10 @@ function namePill(x, y, text) {
   g.fillText(text, x, y - 3);
 }
 
-// Обчислення розсадки для «Усі 1–100» (поступове зменшення!)
 function layoutAll(n) {
   if (n <= 20) return seat(n, W).map((p, i) => ({ ...p, cat: ALL[i] }));
   const wide = W > 700;
-  const cols = wide ? Math.min(20, Math.ceil(Math.sqrt(n * 2.2))) : Math.min(12, Math.ceil(Math.sqrt(n * 1.45)));
+  const cols = wide ? Math.min(18, Math.ceil(Math.sqrt(n * 2.1))) : Math.min(11, Math.ceil(Math.sqrt(n * 1.4)));
   const rows = Math.ceil(n / cols);
   const s = Math.min(0.28, (W - 24) / cols / 215, 290 / rows / 160);
   const stepY = Math.min(160 * s + 12, 265 / Math.max(1, rows - 1));
@@ -227,11 +271,112 @@ function layoutLong() {
     const r = i < perRow ? 0 : 1;
     const col = r === 0 ? i : i - perRow;
     const x = 44 + col * stepX + (r ? 40 : 0) - pan;
-    if (x < -90 || x > W + 90) continue; // малюємо лише видимих — 60 FPS навіть на 100!
-    const y = r ? 296 : 398;
-    out.push({ x, t: y, s, row: r, cat: ALL[i] });
+    if (x < -90 || x > W + 90) continue;
+    out.push({ x, t: r ? 296 : 398, s, row: r, cat: ALL[i] });
   }
   return out;
+}
+
+function drawTableScene(sec) {
+  const cord = hangOf(0, 66), o = paneOf(0, W, cord);
+  g.fillStyle = "#7a5cff"; g.fillRect(0, 0, W, H);
+  on(g, 29, () => { drawBack(g, 0, W, o); drawSky(g, o, sec, false, -1, 1); drawFrameOf(g, 0, W, o); drawGarlandOf(g, 0, garland(W, cord)); });
+  drawTreeOf(g, 0, W);
+
+  const per = tMode === "rows" ? (W > 700 ? 20 : 15) : (W > 700 ? 20 : 14);
+  const items = tMode === "all" ? layoutAll(count) : tMode === "long" ? layoutLong() : layoutSlice(per);
+  items.sort((a, b) => b.row - a.row);
+
+  on(g, 29, () => {
+    for (const p of items) {
+      const bob = Math.sin(sec * 1.5 + p.cat.phase) * 1.1, k = p.s / 0.55;
+      g.save(); g.translate(p.x, p.t + bob);
+      g.drawImage(p.cat.sp, -120 * k, -70 * k, 240 * k, 360 * k);
+      g.scale(p.s, p.s); drawFace(p.cat.look, { look: [0, 0] });
+      g.restore();
+    }
+  });
+  if (tMode !== "all" || count <= 24) {
+    for (const p of items) if (p.x > 16 && p.x < W - 16) namePill(g, p.x, p.t - 8, p.cat.name);
+  }
+  drawTableOf(g, 0, W, H);
+  on(g, 29, () => {
+    const [rx, ry] = radioAt(W); drawRadio(rx, ry, false, 0);
+    for (const p of items) if (p.row === 0 && p.x > 0 && p.x < W) for (const q of [-1, 1]) drawPaw(p.cat.look, ...pawAt(W, p, q), p.s);
+  });
+  drawHatOf(g, 0, W / 2, 544, 6);
+}
+
+function drawWindowScene(sec) {
+  const sillY = 660;
+  const o = { x: 0, y: 0, w: W, h: sillY, bottom: sillY, cols: 1, wide: false, R: 40, lift: 52 };
+  on(g, 29, () => { drawView(g, 0, o); drawSky(g, o, sec, false, -1, 1); });
+  B(g, -6, sillY - 2, W + 12, H - sillY + 10, "#fffaf0", 4, 0, INK);
+  path(g, `M0,${sillY + 6} H${W}`, null, 3, "#e0d4b8");
+
+  if (wMode === "crowd") {
+    // Усі count котиків зі спини — поступово зменшуються в кілька рядів, ваш котик спереду по центру
+    const wide = W > 700;
+    const cols = count <= 5 ? count : wide ? Math.min(18, Math.ceil(Math.sqrt(count * 2.5))) : Math.min(12, Math.ceil(Math.sqrt(count * 1.9)));
+    const rows = Math.ceil(count / cols);
+    const baseS = count <= 5 ? 0.54 : Math.max(0.16, Math.min(0.42, (W - 20) / cols / 185));
+    const stepY = rows <= 1 ? 0 : Math.min(48, 175 / (rows - 1));
+    for (let r = rows - 1; r >= 0; r--) {
+      const inRow = Math.min(cols, count - r * cols);
+      const s = baseS * (1 - r * 0.06);
+      const k = s / 0.52;
+      for (let i = 0; i < inRow; i++) {
+        const cat = ALL[r * cols + i];
+        const shift = (r % 2) * (W / cols) * 0.28;
+        const x = inRow === 1 ? W / 2 : 26 + shift + (i / Math.max(1, inRow - 1)) * (W - 52 - Math.abs(shift) * 1.4);
+        const y = 550 - r * stepY + Math.sin(sec * 1.6 + cat.phase) * 1.5;
+        g.drawImage(cat.bsp, x - 130 * k, y - 76 * k, 260 * k, 360 * k);
+      }
+    }
+  } else if (wMode === "compact") {
+    // Видно максимум 5 (ви + 4 найближчих) + жовта пілюля «Ще +N тут»
+    const show = Math.min(count, W > 700 ? 7 : 5);
+    const spots = W > 700
+      ? [[W / 2, 540, 0.62], [W / 2 - 220, 520, 0.56], [W / 2 + 220, 520, 0.56], [W / 2 - 400, 496, 0.48], [W / 2 + 400, 496, 0.48], [W / 2 - 540, 480, 0.42], [W / 2 + 540, 480, 0.42]]
+      : [[W / 2, 540, 0.6], [44, 524, 0.52], [W - 44, 524, 0.52], [86, 482, 0.4], [W - 86, 482, 0.4]];
+    for (let i = show - 1; i >= 0; i--) {
+      const [x, y, s] = spots[i], cat = ALL[i], k = s / 0.52;
+      g.drawImage(cat.bsp, x - 130 * k, y - 76 * k + Math.sin(sec * 1.6 + cat.phase) * 1.5, 260 * k, 360 * k);
+    }
+    if (count > show) {
+      const txt = `Ще +${count - show} біля вікна`;
+      g.font = "800 13px Rubik,Arial";
+      const tw = g.measureText(txt).width + 26;
+      B(g, W / 2 - tw / 2, 62, tw, 34, "#ffc93c", 2.4, 17, INK);
+      g.fillStyle = INK; g.textAlign = "center"; g.fillText(txt, W / 2, 83);
+    }
+  } else {
+    // Ліміт 6: показуємо до 6 котиків; якщо повзунок > 6 — показуємо картку «Біля вікна вже тісно!»
+    const show = Math.min(count, 6);
+    for (let i = show - 1; i >= 0; i--) {
+      const x = show === 1 ? W / 2 : 42 + (i / (show - 1)) * (W - 84);
+      const s = 0.46, k = s / 0.52;
+      g.drawImage(ALL[i].bsp, x - 130 * k, 512 - 76 * k + (i % 2) * 14, 260 * k, 360 * k);
+    }
+    if (count > 6) {
+      g.fillStyle = "rgba(15,14,15,0.44)"; g.fillRect(0, 0, W, H);
+      const bw = Math.min(334, W - 40), bh = 232, bx = W / 2 - bw / 2, by = 180;
+      B(g, bx, by + 8, bw, bh, "rgba(15,14,15,0.25)", 0, 28);
+      B(g, bx, by, bw, bh, "#ffffff", 0, 28);
+      B(g, W / 2 - 42, by + 20, 84, 52, "#283f8a", 3, 12, INK);
+      for (const [dx, col] of [[-21, "#ff8a3d"], [0, "#2b83e6"], [21, "#ff9fb2"]]) {
+        S(g, `M${W / 2 + dx - 12},${by + 71} V${by + 50} L${W / 2 + dx - 9},${by + 39} L${W / 2 + dx - 3},${by + 47} H${W / 2 + dx + 3} L${W / 2 + dx + 9},${by + 39} L${W / 2 + dx + 12},${by + 50} V${by + 71}Z`, col, 2.2, INK);
+      }
+      g.fillStyle = INK; g.font = "900 19px Rubik,Arial"; g.textAlign = "center";
+      g.fillText("Біля вікна вже тісно!", W / 2, by + 104);
+      g.fillStyle = "#5c5c5c"; g.font = "500 13.5px Rubik,Arial";
+      g.fillText("Там зараз 6 котиків дивляться на зорі.", W / 2, by + 126);
+      g.fillText("Зачекай, поки хтось повернеться за стіл.", W / 2, by + 145);
+      B(g, bx + 20, by + 166, bw - 40, 46, INK, 0, 18);
+      g.fillStyle = "#fff"; g.font = "700 15px Rubik,Arial";
+      g.fillText("Добре, зачекаю", W / 2, by + 194);
+    }
+  }
 }
 
 let frames = 0, lastFps = performance.now();
@@ -243,43 +388,13 @@ function draw(now) {
   }
   const sec = now / 1000;
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const cord = hangOf(0, 66), o = paneOf(0, W, cord);
-  g.fillStyle = "#7a5cff"; g.fillRect(0, 0, W, H);
-  on(g, 29, () => { drawBack(g, 0, W, o); drawSky(g, o, sec, false, -1, 1); drawFrameOf(g, 0, W, o); drawGarlandOf(g, 0, garland(W, cord)); });
-  drawTreeOf(g, 0, W);
-
-  const per = mode === "rows" ? (W > 700 ? 20 : 15) : (W > 700 ? 20 : 14);
-  const items = mode === "all" ? layoutAll(count) : mode === "long" ? layoutLong() : layoutSlice(per);
-  items.sort((a, b) => b.row - a.row);
-
-  on(g, 29, () => {
-    for (const p of items) {
-      const bob = Math.sin(sec * 1.5 + p.cat.phase) * 1.1;
-      const k = p.s / 0.55;
-      g.save();
-      g.translate(p.x, p.t + bob);
-      g.drawImage(p.cat.sp, -120 * k, -70 * k, 240 * k, 360 * k);
-      g.scale(p.s, p.s);
-      drawFace(p.cat.look, { look: [0, 0] });
-      g.restore();
-    }
-  });
-
-  if (mode !== "all" || count <= 24) {
-    for (const p of items) if (p.x > 16 && p.x < W - 16) namePill(g, p.x, p.t - 8, p.cat.name);
-  }
-
-  drawTableOf(g, 0, W, H);
-  on(g, 29, () => {
-    const [rx, ry] = radioAt(W); drawRadio(rx, ry, false, 0);
-    for (const p of items) if (p.row === 0 && p.x > 0 && p.x < W) for (const q of [-1, 1]) drawPaw(p.cat.look, ...pawAt(W, p, q), p.s);
-  });
-  drawHatOf(g, 0, W / 2, 544, 6);
-
+  if (sceneMode === "table") drawTableScene(sec);
+  else drawWindowScene(sec);
   requestAnimationFrame(draw);
 }
 
-updateNav();
+renderModeButtons();
+setCount(70);
 requestAnimationFrame(draw);
 </script>
 </body>

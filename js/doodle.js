@@ -87,22 +87,20 @@ export function createDoodle(h, { onSave, onWash }) {
     close();
     let strokes = existing.map((s) => ({ c: s.c, w: s.w, p: s.p.map(([x, y]) => [x, y]) }));
     let chosen = MID_PEN, scroll = MID_PEN, erasing = false, cur = null, pick = null;
-    let labelUntil = performance.now() + 2600;
 
     const canvas = h("canvas", { className: "doodle-canvas-full" });
-    const CW = 390, CH = 520;
-    // Автоматичний масштаб під усі 12 фігур котиків (зокрема пухких, кульок і качків), щоб не обрізало ні зліва, ні під барабаном справа
+    const CW = 390, CH = 530;
+    // Котик рівно посередині, масштаб автоматично під усі 12 фігур (зокрема пухких і кульок)
     const half = Math.max(150, catSide(cat.look.size, 180), catSide(cat.look.size, 280), catSide(cat.look.size, 360));
-    const SC = Math.min(0.82, 134 / (half + 16));
-    const CX = 154, CY = cat.look.hat ? 148 : 126;
-    const LIST_Y = 224, STEP = 74;
+    const SC = Math.min(0.86, 170 / (half + 14));
+    const CX = CW / 2, CY = cat.look.hat ? 136 : 114;
+    const WHEEL_Y = CH - 52, STEP = 74;
     canvas.width = CW * 2; canvas.height = CH * 2;
     const g = canvas.getContext("2d");
 
     const choose = (i) => {
       chosen = clamp(Math.round(i), 0, PENS.length - 1);
       erasing = false;
-      labelUntil = performance.now() + 1800;
       syncTools();
     };
 
@@ -122,10 +120,9 @@ export function createDoodle(h, { onSave, onWash }) {
       e.preventDefault();
       canvas.setPointerCapture?.(e.pointerId);
       const sp = toScene(e);
-      // Права зона: прокручування барабана фломастерів (як у шахедах!)
-      if (sp[0] > CW - 96) {
-        pick = { id: e.pointerId, y0: sp[1], from: scroll, moved: 0 };
-        labelUntil = performance.now() + 2000;
+      // Нижня зона: горизонтальне прокручування барабана фломастерів (як у шахедах!)
+      if (sp[1] > CH - 102) {
+        pick = { id: e.pointerId, x0: sp[0], from: scroll, moved: 0 };
         return;
       }
       const pt = toCat(sp);
@@ -139,12 +136,11 @@ export function createDoodle(h, { onSave, onWash }) {
       const sp = toScene(e);
       if (pick?.id === e.pointerId) {
         e.preventDefault();
-        const d = sp[1] - pick.y0;
+        const d = sp[0] - pick.x0;
         pick.moved = Math.max(pick.moved, Math.abs(d));
         if (pick.moved > 6) {
           scroll = clamp(pick.from - d / STEP, -0.35, PENS.length - 0.65);
           erasing = false;
-          labelUntil = performance.now() + 1800;
           syncTools();
         }
         return;
@@ -160,7 +156,7 @@ export function createDoodle(h, { onSave, onWash }) {
     const endPtr = (e) => {
       if (pick?.id === e.pointerId) {
         const sp = toScene(e);
-        const i = pick.moved > 6 ? Math.round(scroll) : Math.round(chosen + (sp[1] - LIST_Y) / STEP);
+        const i = pick.moved > 6 ? Math.round(scroll) : Math.round(chosen + (sp[0] - CW / 2) / STEP);
         pick = null;
         choose(i);
         return;
@@ -170,7 +166,8 @@ export function createDoodle(h, { onSave, onWash }) {
     canvas.addEventListener("pointerup", endPtr);
     canvas.addEventListener("pointercancel", endPtr);
     canvas.addEventListener("wheel", (e) => {
-      if (Math.abs(e.deltaY) > 3) choose(chosen + Math.sign(e.deltaY));
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(d) > 3) choose(chosen + Math.sign(d));
     }, { passive: true });
 
     const eraseBtn = h("button", {
@@ -202,7 +199,7 @@ export function createDoodle(h, { onSave, onWash }) {
       undoBtn.disabled = !strokes.length;
     };
 
-    const drawFrame = (now) => {
+    const drawFrame = () => {
       if (!pick) scroll += (chosen - scroll) * 0.22;
       g.setTransform(2, 0, 0, 2, 0, 0);
       g.clearRect(0, 0, CW, CH);
@@ -216,28 +213,21 @@ export function createDoodle(h, { onSave, onWash }) {
         g.restore();
       });
 
-      // Вертикальний барабан фломастерів справа (1-в-1 стиль вибору зброї в шахедах!)
+      // Горизонтальний барабан фломастерів знизу (без текстових підписів кольорів)
       const dimWheel = erasing ? 0.45 : 1;
       const items = PENS.map((p, i) => ({ p, i, d: i - scroll })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
       for (const { p, d } of items) {
         const f = Math.abs(d), main = clamp(1 - f);
-        const alpha = (f <= 1 ? 1 : f < 2 ? 1 - (f - 1) * 0.42 : clamp(0.58 - (f - 2) * 0.45)) * dimWheel;
+        const alpha = (f <= 1 ? 1 : f < 2 ? 1 - (f - 1) * 0.42 : clamp(0.58 - (f - 2) * 0.55)) * dimWheel;
         if (alpha < 0.04) continue;
         const r = main > 0.5 ? 38 : f <= 1.2 ? 28 : 21;
-        const x = CW - (main > 0.5 ? 48 : 38);
-        const y = LIST_Y + Math.sign(d) * (f <= 1 ? f * STEP : STEP + (f - 1) * 60);
+        const x = CW / 2 + Math.sign(d) * (f <= 1 ? f * STEP : STEP + (f - 1) * 58);
+        const y = WHEEL_Y;
         g.save();
         g.globalAlpha = alpha;
         const active = main > 0.5 && !erasing;
         O(g, x, y, r, r, active ? "#ffc93c" : "rgba(255,255,255,0.92)", active ? 5.5 : 0, INK);
-        drawMarker(g, x, y, r / 33, p.col, -0.45);
-        if (active && (pick || now < labelUntil)) {
-          g.font = "700 14px Rubik,Arial";
-          const tw = g.measureText(p.name).width + 22;
-          B(g, x - r - 10 - tw, y - 16, tw, 32, "#ffffff", 0, 16);
-          g.fillStyle = INK; g.textAlign = "center";
-          g.fillText(p.name, x - r - 10 - tw / 2, y + 5);
-        }
+        drawMarker(g, x, y, r / 33, p.col, -0.35);
         g.restore();
       }
       raf = requestAnimationFrame(drawFrame);
@@ -249,7 +239,7 @@ export function createDoodle(h, { onSave, onWash }) {
         back,
         h("div", { className: "d-head" },
           h("h2", { textContent: `${cat.name} спить` }),
-          h("p", { textContent: "Малюй пальцем · гортай кольори справа" })
+          h("p", { textContent: "Малюй пальцем · гортай кольори знизу" })
         )
       ),
       h("div", { className: "d-stage" }, canvas),

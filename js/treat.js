@@ -6,8 +6,8 @@ import { MAX_GIFTS, WISHES } from "./gifts.js";
 import { makeWays } from "./ways.js";
 
 const JAR = "https://send.monobank.ua/jar/8hN4oJRtaH"; // банка власника гри
-const TITLE = "Привіт! Я котик, який створив «Котошапку»";
-const TEXT = "А ще я трохи військовий, і донат, який ви зробите, піде на потреби мого екіпажу. Будемо вдячні за підтримку! З Новим роком ❤️";
+const TITLE = "Я котик, який розробив гру «Котошапка» 🐱";
+const TEXT = "А ще цей котик трохи військовий, тому, якщо гра потішила тебе, можеш подякувати донатом на потреби мого екіпажу ❤️";
 const RAD = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = (t) => t * t * (3 - 2 * t), drop = (t) => t * t;
 const TURN = "hat-exit"; // який вихід був останнім, пам'ятає браузер

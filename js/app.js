@@ -355,17 +355,26 @@ function showRoom(room) {
       }
     },
   });
+  let askVariant = 0;
   scene.onSleepTap((cat) => {
     if (view !== "table") return;
     hideAsk();
+    const withX = (askVariant++ % 2) === 1;
     const ico = h("span", { className: "d-ico", ariaHidden: "true" });
     ico.innerHTML = ICON_MARKER;
-    askEl = h("div", { className: "paint-ask" },
+    const xIco = h("span", { className: "d-ico", ariaHidden: "true" });
+    xIco.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
+    const parts = [
       h("b", { textContent: `${cat.name} спить…` }),
-      h("button", { type: "button", className: "main", onclick: () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); } }, ico, h("span", { textContent: "Розмалювати" }))
-    );
+      h("div", { className: "ask-row" },
+        h("button", { type: "button", textContent: "Хай спить", onclick: hideAsk }),
+        h("button", { type: "button", className: "main", onclick: () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); } }, ico, h("span", { textContent: "Розмалювати" }))
+      )
+    ];
+    if (withX) parts.unshift(h("button", { type: "button", className: "ask-x", ariaLabel: "Закрити", onclick: hideAsk }, xIco));
+    askEl = h("div", { className: "paint-ask" }, ...parts);
     document.body.appendChild(askEl);
-    askTimer = setTimeout(hideAsk, 5000);
+    askTimer = setTimeout(hideAsk, 7000);
   });
   const checkMirror = () => {
     if (mirrorShown || view !== "table" || !doodleMap.get(me)?.length) return;

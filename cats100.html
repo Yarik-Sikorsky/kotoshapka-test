@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Котошапка · Тест до 100 котиків</title>
+<style>
+@font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url(fonts/rubik-cyrillic-500.woff2) format("woff2")}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(fonts/rubik-cyrillic-700.woff2) format("woff2")}
+@font-face{font-family:Rubik;font-weight:900;font-display:swap;src:url(fonts/rubik-cyrillic-900.woff2) format("woff2")}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#7a5cff;font:500 15px/1.25 Rubik,Arial,sans-serif;color:#0f0e0f}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.top{position:fixed;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none;z-index:5}
+.badge{background:#fff;color:#0f0e0f;border-radius:99px;padding:7px 14px;font-weight:800;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.fps{background:rgba(15,14,15,.72);color:#ffc93c;border-radius:99px;padding:7px 12px;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+.nav-bar{position:fixed;top:56px;left:12px;right:12px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;z-index:6}
+.nav-bar button{border:2px solid #0f0e0f;border-radius:99px;background:rgba(255,255,255,.92);color:#0f0e0f;font:800 12px Rubik,Arial,sans-serif;padding:6px 12px;cursor:pointer}
+.nav-bar button[aria-pressed="true"]{background:#0f0e0f;color:#ffc93c}
+.panel{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:460px;margin:0 auto;background:#fff;border-radius:26px;padding:14px 16px 16px;box-shadow:0 12px 32px rgba(0,0,0,.28);display:grid;gap:10px;z-index:10}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.modes button{border:0;border-radius:14px;background:#f0f0f0;color:#0f0e0f;font:700 12px/1.15 Rubik,Arial,sans-serif;padding:9px 4px;cursor:pointer}
+.modes button[aria-pressed="true"]{background:#0f0e0f;color:#fff}
+.slider-row{display:flex;align-items:center;gap:10px}
+.slider-row b{font-size:18px;font-weight:900;min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;height:8px;accent-color:#0f0e0f;cursor:pointer}
+.presets{display:flex;gap:6px;justify-content:space-between}
+.presets button{flex:1;border:0;border-radius:12px;background:#f0f0f0;color:#0f0e0f;font:700 13px Rubik,Arial,sans-serif;padding:7px 0;cursor:pointer}
+.presets button[aria-pressed="true"]{background:#ffc93c}
+.hint{font-size:12px;color:#5c5c5c;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">
+  <span class="badge" id="countBadge">Котиків: 70</span>
+  <span class="fps" id="fpsBadge">60 FPS</span>
+</div>
+<div class="nav-bar" id="navBar"></div>
+
+<div class="panel">
+  <div class="modes" id="modes">
+    <button type="button" data-m="all" aria-pressed="true">Усі (1–100)</button>
+    <button type="button" data-m="rows" aria-pressed="false">Ряди ↑↓</button>
+    <button type="button" data-m="long" aria-pressed="false">Стіл ◀▶</button>
+    <button type="button" data-m="tables" aria-pressed="false">Столики</button>
+  </div>
+  <div class="slider-row">
+    <input id="rng" type="range" min="1" max="100" value="70">
+    <b id="val">70</b>
+  </div>
+  <div class="presets" id="presets">
+    <button type="button" data-n="6">6</button>
+    <button type="button" data-n="20">20</button>
+    <button type="button" data-n="40">40</button>
+    <button type="button" data-n="70" aria-pressed="true">70</button>
+    <button type="button" data-n="100">100</button>
+  </div>
+  <div class="hint" id="hint">Усі котики на одному екрані — зменшуються автоматично</div>
+</div>
+
+<script type="module">
+import { INK, drawCat, drawFace, drawPaw, drawRadio, garland, on, pawAt, radioAt } from "./js/paint.js";
+import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawTableOf, drawTreeOf, hangOf, paneOf } from "./js/rooms.js";
+import { drawSky } from "./js/view.js";
+import { seat } from "./js/scene.js";
+import { lookOf, randomCat } from "./js/cats.js";
+import { B } from "./js/brush.js";
+
+const NAMES = ["Макс","Софія","Денис","Оля","Тарас","Іра","Андрій","Настя","Богдан","Юля","Роман","Катя","Діма","Аня","Влад","Віка","Саша","Марія","Ігор","Олена","Павло","Даша","Коля","Леся"];
+let seed = 42;
+const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 13), 1540483477) >>> 0) / 4294967296);
+
+// Генеруємо 100 котиків і кешуємо їхні спрайти, як у справжній грі (для 60 FPS!)
+const ALL = Array.from({ length: 100 }, (_, i) => {
+  const look = lookOf(randomCat(rnd));
+  const sp = document.createElement("canvas");
+  sp.width = 240; sp.height = 360;
+  const sg = sp.getContext("2d");
+  on(sg, 29, () => {
+    sg.save(); sg.translate(120, 70); sg.scale(0.55, 0.55);
+    drawCat(look);
+    sg.restore();
+  });
+  return { id: i, name: NAMES[i % NAMES.length], look, sp, phase: rnd() * 6.28 };
+});
+
+const canvas = document.getElementById("c");
+const g = canvas.getContext("2d");
+const rng = document.getElementById("rng");
+const val = document.getElementById("val");
+const countBadge = document.getElementById("countBadge");
+const fpsBadge = document.getElementById("fpsBadge");
+const navBar = document.getElementById("navBar");
+const hintEl = document.getElementById("hint");
+
+let count = 70, mode = "all", page = 0, pan = 0, drag = null;
+const H = 844;
+let W = 390, DPR = Math.min(devicePixelRatio || 1, 2);
+
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = Math.max(360, Math.round((innerWidth / innerHeight) * H));
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+}
+resize();
+addEventListener("resize", resize);
+
+function updateNav() {
+  navBar.replaceChildren();
+  if (mode === "all") {
+    hintEl.textContent = count > 24
+      ? `Усі ${count} на екрані: імена ховаються, щоб не перекривати мордочки`
+      : `Усі ${count} котиків на одному екрані`;
+    return;
+  }
+  if (mode === "rows") {
+    const per = W > 700 ? 20 : 15;
+    const pages = Math.max(1, Math.ceil(count / per));
+    page = Math.min(page, pages - 1);
+    hintEl.textContent = `По ${per} котиків на екрані — перемикай ряди вглиб залу`;
+    for (let i = 0; i < pages; i++) {
+      const b = document.createElement("button");
+      b.textContent = `Ряд ${i + 1}`;
+      b.setAttribute("aria-pressed", String(i === page));
+      b.onclick = () => { page = i; updateNav(); };
+      navBar.appendChild(b);
+    }
+    return;
+  }
+  if (mode === "tables") {
+    const per = W > 700 ? 20 : 14;
+    const pages = Math.max(1, Math.ceil(count / per));
+    page = Math.min(page, pages - 1);
+    hintEl.textContent = `Спільна шапка на всіх ${count}, але розсаджені по ${per} за столиком`;
+    for (let i = 0; i < pages; i++) {
+      const b = document.createElement("button");
+      b.textContent = `Стіл ${i + 1}`;
+      b.setAttribute("aria-pressed", String(i === page));
+      b.onclick = () => { page = i; updateNav(); };
+      navBar.appendChild(b);
+    }
+    return;
+  }
+  if (mode === "long") {
+    hintEl.textContent = "Проводь пальцем вліво / вправо по котиках, щоб гортати довгий стіл!";
+    const maxPan = Math.max(0, Math.ceil(count / 2) * 86 - W + 40);
+    pan = Math.max(0, Math.min(maxPan, pan));
+    const lbl = document.createElement("button");
+    lbl.textContent = `◀ Свайпай стіл (${count} котиків) ▶`;
+    lbl.disabled = true;
+    navBar.appendChild(lbl);
+  }
+}
+
+// Свайп для довгого столу
+canvas.addEventListener("pointerdown", (e) => {
+  if (mode !== "long") return;
+  drag = { x: e.clientX, pan0: pan };
+  canvas.setPointerCapture?.(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag || mode !== "long") return;
+  const maxPan = Math.max(0, Math.ceil(count / 2) * 86 - W + 40);
+  pan = Math.max(0, Math.min(maxPan, drag.pan0 - (e.clientX - drag.x) * (W / innerWidth)));
+});
+canvas.addEventListener("pointerup", () => { drag = null; });
+canvas.addEventListener("pointercancel", () => { drag = null; });
+
+function setCount(n) {
+  count = Math.max(1, Math.min(100, Number(n)));
+  rng.value = count;
+  val.textContent = count;
+  countBadge.textContent = `Котиків: ${count}`;
+  document.querySelectorAll("#presets button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === count)));
+  updateNav();
+}
+rng.oninput = () => setCount(rng.value);
+document.querySelectorAll("#presets button").forEach((b) => { b.onclick = () => setCount(b.dataset.n); });
+document.querySelectorAll("#modes button").forEach((b) => {
+  b.onclick = () => {
+    mode = b.dataset.m; page = 0; pan = 0;
+    document.querySelectorAll("#modes button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    updateNav();
+  };
+});
+
+function namePill(x, y, text) {
+  g.font = "700 11px Rubik,Arial";
+  const w = g.measureText(text).width + 10;
+  B(g, x - w / 2, y - 14, w, 16, "rgba(255,255,255,0.92)", 0, 8);
+  g.fillStyle = INK; g.textAlign = "center";
+  g.fillText(text, x, y - 3);
+}
+
+// Обчислення розсадки для «Усі 1–100» (поступове зменшення!)
+function layoutAll(n) {
+  if (n <= 20) return seat(n, W).map((p, i) => ({ ...p, cat: ALL[i] }));
+  const wide = W > 700;
+  const cols = wide ? Math.min(20, Math.ceil(Math.sqrt(n * 2.2))) : Math.min(12, Math.ceil(Math.sqrt(n * 1.45)));
+  const rows = Math.ceil(n / cols);
+  const s = Math.min(0.28, (W - 24) / cols / 215, 290 / rows / 160);
+  const stepY = Math.min(160 * s + 12, 265 / Math.max(1, rows - 1));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    const inRow = Math.min(cols, n - r * cols);
+    const shift = (r % 2) * (W / cols) * 0.25;
+    const x = inRow === 1 ? W / 2 : 18 + shift + (c / Math.max(1, inRow - 1)) * (W - 36 - Math.abs(shift) * 1.4);
+    const y = 456 - r * stepY + Math.abs(x - W / 2) * 0.06;
+    out.push({ x, t: y, s, row: r, cat: ALL[i] });
+  }
+  return out;
+}
+
+function layoutSlice(per) {
+  const start = page * per;
+  const list = ALL.slice(start, Math.min(count, start + per));
+  return seat(list.length, W).map((p, i) => ({ ...p, cat: list[i] }));
+}
+
+function layoutLong() {
+  const out = [], s = W > 700 ? 0.42 : 0.33, stepX = 86;
+  const perRow = Math.ceil(count / 2);
+  for (let i = 0; i < count; i++) {
+    const r = i < perRow ? 0 : 1;
+    const col = r === 0 ? i : i - perRow;
+    const x = 44 + col * stepX + (r ? 40 : 0) - pan;
+    if (x < -90 || x > W + 90) continue; // малюємо лише видимих — 60 FPS навіть на 100!
+    const y = r ? 296 : 398;
+    out.push({ x, t: y, s, row: r, cat: ALL[i] });
+  }
+  return out;
+}
+
+let frames = 0, lastFps = performance.now();
+function draw(now) {
+  frames++;
+  if (now - lastFps > 500) {
+    fpsBadge.textContent = `${Math.round((frames * 1000) / (now - lastFps))} FPS`;
+    frames = 0; lastFps = now;
+  }
+  const sec = now / 1000;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const cord = hangOf(0, 66), o = paneOf(0, W, cord);
+  g.fillStyle = "#7a5cff"; g.fillRect(0, 0, W, H);
+  on(g, 29, () => { drawBack(g, 0, W, o); drawSky(g, o, sec, false, -1, 1); drawFrameOf(g, 0, W, o); drawGarlandOf(g, 0, garland(W, cord)); });
+  drawTreeOf(g, 0, W);
+
+  const per = mode === "rows" ? (W > 700 ? 20 : 15) : (W > 700 ? 20 : 14);
+  const items = mode === "all" ? layoutAll(count) : mode === "long" ? layoutLong() : layoutSlice(per);
+  items.sort((a, b) => b.row - a.row);
+
+  on(g, 29, () => {
+    for (const p of items) {
+      const bob = Math.sin(sec * 1.5 + p.cat.phase) * 1.1;
+      const k = p.s / 0.55;
+      g.save();
+      g.translate(p.x, p.t + bob);
+      g.drawImage(p.cat.sp, -120 * k, -70 * k, 240 * k, 360 * k);
+      g.scale(p.s, p.s);
+      drawFace(p.cat.look, { look: [0, 0] });
+      g.restore();
+    }
+  });
+
+  if (mode !== "all" || count <= 24) {
+    for (const p of items) if (p.x > 16 && p.x < W - 16) namePill(g, p.x, p.t - 8, p.cat.name);
+  }
+
+  drawTableOf(g, 0, W, H);
+  on(g, 29, () => {
+    const [rx, ry] = radioAt(W); drawRadio(rx, ry, false, 0);
+    for (const p of items) if (p.row === 0 && p.x > 0 && p.x < W) for (const q of [-1, 1]) drawPaw(p.cat.look, ...pawAt(W, p, q), p.s);
+  });
+  drawHatOf(g, 0, W / 2, 544, 6);
+
+  requestAnimationFrame(draw);
+}
+
+updateNav();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

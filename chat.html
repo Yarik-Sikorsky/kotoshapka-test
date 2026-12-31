@@ -90,7 +90,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7a5cff;font:500 15px/
     <div class="chips" id="chips">
       <button type="button" data-t="З Новим роком! 🎄">З Новим роком! 🎄</button>
       <button type="button" data-t="Усіх обіймаю! 🤗">Усіх обіймаю! 🤗</button>
-      <button type="button" data-t="Наливаємо! 🥂">Наливаємо! 🥂</button>
+      <button type="button" data-t="А де олів'є? 🥗">А де олів'є? 🥗</button>
     </div>
     <div class="chat-row">
       <input class="chat-input" id="chatInput" type="text" maxlength="80" placeholder="Виголоси свої думки…" autocomplete="off">
@@ -247,7 +247,11 @@ chatForm.onsubmit = (e) => {
 };
 
 document.getElementById("chips").querySelectorAll("button").forEach((b) => {
-  b.onclick = () => { sayAs(0, b.dataset.t); replyLater(); };
+  b.onclick = () => {
+    chatInput.value = b.dataset.t;
+    counterEl.textContent = `${chatInput.value.length}/80`;
+    chatInput.focus();
+  };
 });
 
 let demoIdx = 0;

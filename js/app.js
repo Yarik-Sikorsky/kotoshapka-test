@@ -319,8 +319,11 @@ function showRoom(room) {
   // Поки ви пишете, друзі бачать, що ваш котик пише; на вашому екрані він не змінюється (рішення власника 29.12). Текст нікуди не йде, лише «пише» або «кинув»
   const writing = createWriting(text, store, room.id, me, (ids) => scene.writers(ids), (id) => scene.threw(id));
   cleanup.push(() => writing.end(), store.watchSleep(room.id, (ids) => scene.sleepers(ids.filter((x) => x !== me))));
-  let doodleMap = new Map(), askEl = null, askTimer = 0, mirrorShown = false;
-  const hideAsk = () => { clearTimeout(askTimer); askEl?.remove(); askEl = null; };
+  let doodleMap = new Map(), askEl = null, askTimer = 0, mirrorShown = false, noteWasHidden = false;
+  const hideAsk = () => {
+    clearTimeout(askTimer);
+    if (askEl) { askEl.remove(); askEl = null; if (!noteWasHidden && view === "table") $("note").hidden = false; }
+  };
   const doodleUI = createDoodle(h, {
     onSave(targetId, strokes) {
       store.saveDoodle(room.id, targetId, strokes);
@@ -360,11 +363,13 @@ function showRoom(room) {
     hideAsk();
     const mkPen = () => { const s = h("span", { className: "d-ico", ariaHidden: "true" }); s.innerHTML = ICON_MARKER; return s; };
     const goPaint = () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); };
-    // Погоджена нижня біла картка в стилі #note (не перекриває котиків і зручна під великий палець)
+    // Погоджена нижня біла картка в стилі #note (ховає жовтий стікер на час показу, щоб не визирав з-під країв)
+    noteWasHidden = $("note").hidden;
+    $("note").hidden = true;
     askEl = h("div", { className: "paint-ask ask-note" },
       h("div", { className: "ask-who" },
         portrait(cat.look),
-        h("div", {}, h("b", { textContent: `${cat.name} заснув` }), h("small", { textContent: "Поки не бачить — можна розмалювати" }))
+        h("div", {}, h("b", { textContent: `${cat.name} спить` }), h("small", { textContent: "Поки спить — можна розмалювати" }))
       ),
       h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" })),
       h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: hideAsk })

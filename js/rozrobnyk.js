@@ -39,12 +39,11 @@ export function figure(g, look, turn, low, face) {
   const w = catSide(LOOK.size, 134) * 0.74, chin = `M${150 - w},184 C${156 - w},204 100,216 150,216 C200,216 ${144 + w},204 ${150 + w},184`;
   S(g, chin, LOOK.col); S(g, chin, null, 5.8);
   g.save(); g.beginPath(); g.rect(-20, -90, 340, CHIN + 90); g.clip(); g.translate(150, 88); g.scale(0.74, 0.74); drawCat(look);
-  // Вушка рисі, що визирають із прорізів каски
+  // Піксельні чохли на вуха прямо в касці
   if (look.hat === 12) for (const e of [-1, 1]) {
-    S(g, `M${e * 48},-52 Q${e * 72},-62 ${e * 96},-38`, null, 11, INK);
-    S(g, `M${e * 52},-52 L${e * 92},-106 Q${e * 102},-114 ${e * 104},-98 L${e * 93},-41 Q${e * 74},-55 ${e * 52},-52 Z`, LOOK.col, 7.5);
-    S(g, `M${e * 64},-56 L${e * 90},-93 L${e * 91},-51 Z`, "rgba(0,0,0,.22)");
-    S(g, `M${e * 96},-105 L${e * 112},-126 M${e * 93},-104 L${e * 98},-128 M${e * 101},-98 L${e * 119},-114`, null, 6.5);
+    S(g, `M${e * 40},-56 L${e * 80},-96 Q${e * 92},-104 ${e * 96},-88 L${e * 92},-38 Q${e * 68},-54 ${e * 40},-56 Z`, "#6e7d53", 7.5);
+    S(g, `M${e * 56},-58 L${e * 80},-82 L${e * 83},-54 Z`, "#4e5c3b");
+    S(g, `M${e * 66},-68 h12 v10 h-12 Z`, "#9aa37a");
   }
   g.restore();
   g.save(); g.translate(150 + turn, 88 + low); g.scale(0.74, 0.74); face(); g.restore();

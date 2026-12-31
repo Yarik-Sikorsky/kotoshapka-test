@@ -2,7 +2,7 @@
 import { INK, catSide, drawCat, drawFace, drawPaw } from "./paint.js";
 import { fromCode, lookOf } from "./cats.js";
 
-export const LOOK = lookOf(fromCode("kcaaabb")), CROWN = { ...LOOK, hat: 5 }; // CROWN: танцює в короні
+export const LOOK = lookOf(fromCode("ebaejma")), CROWN = { ...LOOK, hat: 5 }; // Кредо у касці; CROWN: танцює в короні
 const COAT = "#56685a", JEANS = "#3f78c9", CORAL = "#ff6b57", CHIN = 188; // CHIN: нижче голову закінчує підборіддя
 const S = (g, d, f, l, c = INK) => { const p = new Path2D(d); if (f) { g.fillStyle = f; g.fill(p); } if (l) { g.lineWidth = l; g.lineCap = g.lineJoin = "round"; g.strokeStyle = c; g.stroke(p); } };
 
@@ -16,7 +16,7 @@ export function devFace(g, look, { mood, blink, look: [lx, ly] = [0, 0], sweet =
   for (const e of [-1, 1]) {
     const x = 54 * e, px = x + lx * (1 - sweet) * 6, py = y + ly * (1 - sweet) * 5;
     if (blink) { O(g, x, y, r, r * 0.98, LOOK.col); S(g, `M${x - 28},74 Q${x},90 ${x + 28},74`, null, 7); continue; }
-    O(g, x, y, r, r * 0.98, "#fdfdfb", 6.5); O(g, px, py, r * 0.74, r * 0.76, "#4db4f5", 3.5); O(g, px, py - 1, r * 0.5, r * 0.54, INK);
+    O(g, x, y, r, r * 0.98, "#fdfdfb", 6.5); O(g, px, py, r * 0.74, r * 0.76, e < 0 ? "#4db4f5" : "#f3b72f", 3.5); O(g, px, py - 1, r * 0.5, r * 0.54, INK);
     O(g, px + r * 0.24 + sh, py - r * 0.32, r * 0.2, r * 0.2, "#fff"); O(g, px - r * 0.24 + sh, py + r * 0.3, r * 0.1, r * 0.1, "#fff");
     if (wet > 0.05) O(g, x + sh * 0.6, y + r * 0.62, r * 0.4 * wet, r * 0.14 * wet, "rgba(214,242,255,.95)");
     if (cry) S(g, `M${e * 30},14 Q${e * 56},16 ${e * 82},34`, null, 8);

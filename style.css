@@ -252,15 +252,17 @@ body:is([data-lit]:not([data-mini]),[data-street]):is([data-tone=table],[data-to
 .d-ico{display:inline-flex;width:22px;height:22px;flex:none}.d-ico svg{width:100%;height:100%;display:block}
 .d-stage{flex:1;min-height:0;display:grid;place-items:center;padding:4px 0}
 .doodle-canvas,.doodle-mirror-canvas{width:min(92vw,360px);max-height:100%;height:auto;touch-action:none;user-select:none}
+.doodle-canvas-full{width:min(100vw,410px);max-height:100%;height:auto;touch-action:none;user-select:none}
 .d-card{background:#fff;color:var(--ink);border-radius:30px;padding:18px 18px 18px;width:100%;max-width:440px;margin:0 auto;display:grid;gap:14px;box-shadow:0 12px 32px #0f0e0f24}
+.d-paint-bar{display:grid;grid-template-columns:62px auto 1fr;gap:10px;padding:14px;border-radius:28px;align-items:stretch}
+.d-paint-bar .main{min-height:56px;border-radius:20px}
+.d-erase-btn{min-height:56px;padding:0;border-radius:18px;background:var(--field);display:grid;place-items:center;transition:transform .14s,background .14s}
+.d-erase-btn .d-ico{width:30px;height:36px}
+.d-erase-btn[aria-pressed="true"]{background:var(--yellow);box-shadow:0 0 0 3.5px var(--ink);transform:scale(1.04)}
 .d-mirror-card{text-align:center;gap:10px;padding:22px 20px 14px}
 .d-mirror-card h3{font-size:22px;font-weight:900;letter-spacing:-.025em;line-height:1.1}
 .d-mirror-card .hint{font-size:15px;line-height:1.35;margin-bottom:4px}
 .d-mirror-card .main{width:100%}
 .d-mirror-card .link{justify-self:center;color:var(--soft);font-size:15px}
-.d-tools{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;padding:6px 2px 2px}
-.d-pen,.d-erase{min-height:0;padding:0;background:none;border-radius:10px;transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
-.d-pen .d-ico{width:34px;height:56px}.d-erase .d-ico{width:40px;height:48px}
-.d-pen[aria-pressed="true"],.d-erase[aria-pressed="true"]{transform:translateY(-11px) scale(1.06)}
-.d-undo{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--field);color:var(--ink)}
+.d-undo{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--field);color:var(--ink);min-height:56px;padding:6px 14px;border-radius:18px}
 .d-undo .d-ico{width:19px;height:19px}

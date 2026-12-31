@@ -1,15 +1,17 @@
-// Розмалювати сплячого котика: екран малювання (фломастери + гумка), дзеркало та відмальовка штрихів.
+// Розмалювати сплячого котика: екран малювання (вертикальний барабан фломастерів як у шахедах + окрема гумка), дзеркало та відмальовка штрихів.
 import { INK, drawCat, drawFace, on } from "./paint.js";
-import { O, S, clip } from "./brush.js";
+import { B, O, S, clip, path, put } from "./brush.js";
 
 export const PENS = [
-  { name: "Чорний", col: "#140c1c" },
-  { name: "Червоний", col: "#ff3b5c" },
+  { name: "Фіолетовий", col: "#8b5cf6" },
   { name: "Блакитний", col: "#2ee6ff" },
-  { name: "Жовтий", col: "#ffd740" },
   { name: "Зелений", col: "#4cd964" },
+  { name: "Чорний", col: "#140c1c" }, // початковий вибір по центру
+  { name: "Червоний", col: "#ff3b5c" },
+  { name: "Жовтий", col: "#ffd740" },
   { name: "Рожевий", col: "#ff7ae0" },
 ];
+const MID_PEN = 3;
 
 /** Кумедний стартовий малюнок для демо, щоб гравець одразу бачив себе розмальованим. */
 export const SAMPLE_DOODLE = [
@@ -34,18 +36,22 @@ const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill
 const ICON_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const ICON_MARKER = '<svg viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19l-5 1 1-5L15.5 4.5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 7l4 4" stroke="currentColor" stroke-width="2.4"/></svg>';
 
-const penSvg = (col) => `<svg viewBox="0 0 32 54">
-  <path d="M11 16L16 3l5 13z" fill="${col}" stroke="#0f0e0f" stroke-width="2.6" stroke-linejoin="round"/>
-  <rect x="6" y="15" width="20" height="36" rx="5" fill="#fff" stroke="#0f0e0f" stroke-width="2.6"/>
-  <rect x="8" y="23" width="16" height="19" rx="2" fill="${col}"/>
-  <path d="M10 19h12" stroke="#0f0e0f" stroke-width="2" stroke-linecap="round"/>
-</svg>`;
-
 const eraserSvg = () => `<svg viewBox="0 0 40 48">
   <rect x="6" y="6" width="28" height="36" rx="7" fill="#ff9fb8" stroke="#0f0e0f" stroke-width="2.6"/>
   <path d="M6 25h28v10a7 7 0 0 1-7 7H13a7 7 0 0 1-7-7V25z" fill="#68a8ff" stroke="#0f0e0f" stroke-width="2.6"/>
   <path d="M12 12v8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
 </svg>`;
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+function drawMarker(g, x, y, s, col, ang = -0.45) {
+  put(g, x, y, s, () => {
+    S(g, "M-7,-12 L0,-28 L7,-12 Z", col, 3.2);
+    B(g, -11, -13, 22, 42, "#ffffff", 3.2, 5);
+    B(g, -8.5, -3, 17, 22, col, 0, 2);
+    path(g, "M-7,-8 H7", null, 2.4, INK);
+  }, ang);
+}
 
 /** Малює штрихи фломастера на обличчі кота (у локальних координатах кота). */
 export function drawDoodle(g, strokes, alpha = 1) {
@@ -80,14 +86,120 @@ export function createDoodle(h, { onSave, onWash }) {
   function openPaint(cat, existing = []) {
     close();
     let strokes = existing.map((s) => ({ c: s.c, w: s.w, p: s.p.map(([x, y]) => [x, y]) }));
-    let color = PENS[1].col, erasing = false, cur = null;
+    let chosen = MID_PEN, scroll = MID_PEN, erasing = false, cur = null, pick = null;
+    let labelUntil = performance.now() + 2600;
 
-    const canvas = h("canvas", { className: "doodle-canvas" });
-    const CW = 360, CH = 360, CX = CW / 2, CY = 92, SC = 0.92;
+    const canvas = h("canvas", { className: "doodle-canvas-full" });
+    const CW = 390, CH = 520, CX = CW / 2 - 22, CY = 112, SC = 0.88;
+    const LIST_Y = 250, STEP = 76;
     canvas.width = CW * 2; canvas.height = CH * 2;
     const g = canvas.getContext("2d");
 
-    const redraw = () => {
+    const choose = (i) => {
+      chosen = clamp(Math.round(i), 0, PENS.length - 1);
+      erasing = false;
+      labelUntil = performance.now() + 1800;
+      syncTools();
+    };
+
+    const toScene = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return [((e.clientX - r.left) / r.width) * CW, ((e.clientY - r.top) / r.height) * CH];
+    };
+    const toCat = ([sx, sy]) => [Math.round((sx - CX) / SC), Math.round((sy - CY) / SC)];
+
+    const eraseAt = (pt) => {
+      const before = strokes.length;
+      strokes = strokes.filter((s) => !s.p.some(([x, y]) => Math.hypot(x - pt[0], y - pt[1]) < 26));
+      if (strokes.length !== before) syncTools();
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture?.(e.pointerId);
+      const sp = toScene(e);
+      // Права зона: прокручування барабана фломастерів (як у шахедах!)
+      if (sp[0] > CW - 96) {
+        pick = { id: e.pointerId, y0: sp[1], from: scroll, moved: 0 };
+        labelUntil = performance.now() + 2000;
+        return;
+      }
+      const pt = toCat(sp);
+      if (erasing) { cur = "erase"; eraseAt(pt); return; }
+      cur = { c: PENS[chosen].col, w: 10, p: [pt] };
+      strokes.push(cur);
+      syncTools();
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      const sp = toScene(e);
+      if (pick?.id === e.pointerId) {
+        e.preventDefault();
+        const d = sp[1] - pick.y0;
+        pick.moved = Math.max(pick.moved, Math.abs(d));
+        if (pick.moved > 6) {
+          scroll = clamp(pick.from - d / STEP, -0.35, PENS.length - 0.65);
+          erasing = false;
+          labelUntil = performance.now() + 1800;
+          syncTools();
+        }
+        return;
+      }
+      if (!cur) return;
+      e.preventDefault();
+      const pt = toCat(sp);
+      if (cur === "erase") return eraseAt(pt);
+      const last = cur.p[cur.p.length - 1];
+      if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 4 && cur.p.length < 180) cur.p.push(pt);
+    });
+
+    const endPtr = (e) => {
+      if (pick?.id === e.pointerId) {
+        const sp = toScene(e);
+        const i = pick.moved > 6 ? Math.round(scroll) : Math.round(chosen + (sp[1] - LIST_Y) / STEP);
+        pick = null;
+        choose(i);
+        return;
+      }
+      cur = null;
+    };
+    canvas.addEventListener("pointerup", endPtr);
+    canvas.addEventListener("pointercancel", endPtr);
+    canvas.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) > 3) choose(chosen + Math.sign(e.deltaY));
+    }, { passive: true });
+
+    const eraseBtn = h("button", {
+      type: "button",
+      className: "d-erase-btn",
+      ariaLabel: "Стирачка",
+      ariaPressed: "false",
+      onclick: () => { erasing = !erasing; syncTools(); }
+    }, svg(eraserSvg()));
+
+    const undoBtn = h("button", {
+      type: "button",
+      className: "d-undo",
+      ariaLabel: "Крок назад",
+      onclick: () => { strokes.pop(); syncTools(); }
+    }, svg(ICON_UNDO), h("span", { textContent: "Крок" }));
+
+    const doneBtn = h("button", {
+      type: "button",
+      className: "main",
+      textContent: "Готово",
+      onclick: () => { onSave(cat.id, strokes); close(); }
+    });
+
+    const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: close }, svg(ICON_BACK));
+
+    const syncTools = () => {
+      eraseBtn.ariaPressed = String(erasing);
+      undoBtn.disabled = !strokes.length;
+    };
+
+    const drawFrame = (now) => {
+      if (!pick) scroll += (chosen - scroll) * 0.22;
       g.setTransform(2, 0, 0, 2, 0, 0);
       g.clearRect(0, 0, CW, CH);
       on(g, 29, () => {
@@ -99,74 +211,33 @@ export function createDoodle(h, { onSave, onWash }) {
         drawDoodle(g, strokes, 1);
         g.restore();
       });
-    };
 
-    const toCat = (e) => {
-      const r = canvas.getBoundingClientRect();
-      const x = ((e.clientX - r.left) / r.width) * CW;
-      const y = ((e.clientY - r.top) / r.height) * CH;
-      return [Math.round((x - CX) / SC), Math.round((y - CY) / SC)];
-    };
-
-    const eraseAt = (pt) => {
-      const before = strokes.length;
-      strokes = strokes.filter((s) => !s.p.some(([x, y]) => Math.hypot(x - pt[0], y - pt[1]) < 26));
-      if (strokes.length !== before) redraw();
-    };
-
-    canvas.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      canvas.setPointerCapture?.(e.pointerId);
-      const pt = toCat(e);
-      if (erasing) { cur = "erase"; eraseAt(pt); return; }
-      cur = { c: color, w: 10, p: [pt] };
-      strokes.push(cur);
-      redraw();
-    });
-    canvas.addEventListener("pointermove", (e) => {
-      if (!cur) return;
-      e.preventDefault();
-      const pt = toCat(e);
-      if (cur === "erase") return eraseAt(pt);
-      const last = cur.p[cur.p.length - 1];
-      if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 4 && cur.p.length < 180) {
-        cur.p.push(pt);
-        redraw();
+      // Вертикальний барабан фломастерів справа (1-в-1 стиль вибору зброї в шахедах!)
+      const dimWheel = erasing ? 0.45 : 1;
+      const items = PENS.map((p, i) => ({ p, i, d: i - scroll })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+      for (const { p, d } of items) {
+        const f = Math.abs(d), main = clamp(1 - f);
+        const alpha = (f <= 1 ? 1 : f < 2 ? 1 - (f - 1) * 0.42 : clamp(0.58 - (f - 2) * 0.45)) * dimWheel;
+        if (alpha < 0.04) continue;
+        const r = main > 0.5 ? 38 : f <= 1.2 ? 28 : 21;
+        const x = CW - (main > 0.5 ? 48 : 38);
+        const y = LIST_Y + Math.sign(d) * (f <= 1 ? f * STEP : STEP + (f - 1) * 60);
+        g.save();
+        g.globalAlpha = alpha;
+        const active = main > 0.5 && !erasing;
+        O(g, x, y, r, r, active ? "#ffc93c" : "rgba(255,255,255,0.92)", active ? 5.5 : 0, INK);
+        drawMarker(g, x, y, r / 33, p.col, -0.45);
+        if (active && (pick || now < labelUntil)) {
+          g.font = "700 14px Rubik,Arial";
+          const tw = g.measureText(p.name).width + 22;
+          B(g, x - r - 10 - tw, y - 16, tw, 32, "#ffffff", 0, 16);
+          g.fillStyle = INK; g.textAlign = "center";
+          g.fillText(p.name, x - r - 10 - tw / 2, y + 5);
+        }
+        g.restore();
       }
-    });
-    const endDraw = () => { cur = null; };
-    canvas.addEventListener("pointerup", endDraw);
-    canvas.addEventListener("pointercancel", endDraw);
-
-    const penBtns = PENS.map((p) => h("button", {
-      type: "button",
-      className: "d-pen",
-      ariaLabel: p.name,
-      ariaPressed: String(p.col === color),
-      onclick: () => { erasing = false; color = p.col; syncTools(); }
-    }, svg(penSvg(p.col))));
-
-    const eraseBtn = h("button", {
-      type: "button",
-      className: "d-erase",
-      ariaLabel: "Стирачка",
-      ariaPressed: "false",
-      onclick: () => { erasing = true; syncTools(); }
-    }, svg(eraserSvg()));
-
-    const syncTools = () => {
-      penBtns.forEach((b, i) => { b.ariaPressed = String(!erasing && PENS[i].col === color); });
-      eraseBtn.ariaPressed = String(erasing);
-      undoBtn.disabled = !strokes.length;
+      raf = requestAnimationFrame(drawFrame);
     };
-
-    const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: close }, svg(ICON_BACK));
-    const undoBtn = h("button", { type: "button", className: "d-undo", ariaLabel: "Крок назад", onclick: () => { strokes.pop(); redraw(); syncTools(); } }, svg(ICON_UNDO), h("span", { textContent: "Крок" }));
-    const doneBtn = h("button", { type: "button", className: "main", textContent: "Готово", onclick: () => { onSave(cat.id, strokes); close(); } });
-
-    const origRedraw = redraw;
-    const redrawAll = () => { origRedraw(); undoBtn.disabled = !strokes.length; };
-    canvas.addEventListener("pointerup", () => { undoBtn.disabled = !strokes.length; });
 
     root.className = "doodle-layer doodle-paint";
     root.replaceChildren(
@@ -174,18 +245,19 @@ export function createDoodle(h, { onSave, onWash }) {
         back,
         h("div", { className: "d-head" },
           h("h2", { textContent: `${cat.name} спить` }),
-          h("p", { textContent: "Малюй пальцем по мордочці" })
+          h("p", { textContent: "Малюй пальцем · гортай кольори справа" })
         )
       ),
       h("div", { className: "d-stage" }, canvas),
-      h("div", { className: "d-card" },
-        h("div", { className: "d-tools", role: "group", ariaLabel: "Фломастери й стирачка" }, ...penBtns, eraseBtn),
-        h("div", { className: "duo" }, undoBtn, doneBtn)
+      h("div", { className: "d-card d-paint-bar" },
+        eraseBtn,
+        undoBtn,
+        doneBtn
       )
     );
     root.hidden = false;
-    redrawAll();
     syncTools();
+    raf = requestAnimationFrame(drawFrame);
   }
 
   function openMirror(cat, strokes) {
@@ -218,7 +290,6 @@ export function createDoodle(h, { onSave, onWash }) {
         S(g, `M${MX - 85},${MY - 100} L${MX - 38},${MY - 140} L${MX - 10},${MY - 140} L${MX - 85},${MY - 68}Z`, "rgba(255,255,255,0.34)");
         S(g, `M${MX + 30},${MY + 120} L${MX + 92},${MY + 50} L${MX + 106},${MY + 68} L${MX + 48},${MY + 132}Z`, "rgba(255,255,255,0.26)");
       });
-      // Блискітки на золотій рамі
       const sp = calm ? 1 : 0.65 + 0.35 * Math.sin(t * 3.5);
       g.save(); g.globalAlpha = sp;
       S(g, "M42,88 l4,-10 l4,10 l10,4 l-10,4 l-4,10 l-4,-10 l-10,-4Z", "#fff");

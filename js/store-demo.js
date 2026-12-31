@@ -53,7 +53,7 @@ export function createStore() {
         room: { id, title, drawAt, ownerId: ME }, watchers: new Set(),
         people: new Map(Object.entries(friends)),
         gifts: new Map([["taras1", [1]]]), // у демо Тарас уже пригостив котика
-        doodles: new Map([[ME, SAMPLE_DOODLE], ["sofia4", SAMPLE_DOODLE]]), // у демо ви й Софія вже розмальовані, щоб одразу показати і дзеркало, і миле вмивання за столом
+        doodles: new Map(typeof location !== "undefined" && location.search.includes("doodled") ? [[ME, SAMPLE_DOODLE], ["sofia4", SAMPLE_DOODLE]] : []),
         cards: new Map(samples.map(([authorId, text, signature], i) => ["s" + i, { id: "s" + i, authorId, text, signature }])),
       });
       return id;
@@ -100,13 +100,16 @@ export function createStore() {
       timers.push(setTimeout(next, 5000));
       return () => { r.pen = null; timers.forEach(clearTimeout); };
     },
-    // Хто спить (відійшов): у демо одразу 3 друзі сплять різними стилями (рибка, булька, Zzz), а решта не сплять
+    // Присутність у демо: усі активні, крім 3 друзів (вони сплять різними стилями — рибка, булька, Zzz)
     async saveSleep() {},
     watchSleep(id, cb) {
       const r = get(id);
       const pick = () => {
         const who = [...r.people.keys()].filter((p) => p !== ME && !r.gaze?.has(p) && p !== r.pen);
-        cb(who.slice(0, 3));
+        const sleepy = new Set(who.slice(-3));
+        const now = Date.now(), online = new Map();
+        for (const p of r.people.keys()) if (!sleepy.has(p)) online.set(p, now);
+        cb(online);
       };
       pick();
       const t = setInterval(() => { if (!document.hidden) pick(); }, 6000);
@@ -116,6 +119,24 @@ export function createStore() {
     watchDoodles: (id, cb) => watch(id, (r) => new Map(r.doodles), cb),
     async saveDoodle(id, targetId, strokes) { const r = get(id); if (strokes?.length) r.doodles.set(targetId, strokes); else r.doodles.delete(targetId); changed(r); },
     async clearDoodle(id, targetId) { const r = get(id); r.doodles.delete(targetId); changed(r); },
+    // Спілкування за столом (чат): у демо друзі живо відповідають після вашої фрази
+    async saveChat(id, text) {
+      const r = get(id), clean = String(text || "").trim().slice(0, 80);
+      if (!clean) return;
+      r.chatted?.({ id: ME, text: clean, at: store.now() });
+      clearTimeout(r.chatReply);
+      r.chatReply = setTimeout(() => {
+        const who = [...r.people.keys()].filter((p) => p !== ME && !r.gaze?.has(p));
+        if (!who.length) return;
+        const replies = ["З Новим роком! 🎄", "Усіх обіймаю! 🤗", "А де олів'є? 🥗", "Підтримую! 🥂", "Оце настрій! 🎉"];
+        r.chatted?.({ id: who[Math.floor(Math.random() * who.length)], text: replies[Math.floor(Math.random() * replies.length)], at: store.now() });
+      }, 1350);
+    },
+    watchChat(id, cb) {
+      const r = get(id);
+      r.chatted = cb;
+      return () => { clearTimeout(r.chatReply); r.chatted = null; };
+    },
     // Приймач: у демо друзі зрідка самі перемикають мелодію
     async saveSong() {},
     watchSong(id, cb) {

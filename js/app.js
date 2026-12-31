@@ -9,6 +9,7 @@ import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
 import { createWriting } from "./pyshe.js";
 import { ICON_MARKER, createDoodle } from "./doodle.js";
+import { createChatUI } from "./chat.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
@@ -288,10 +289,11 @@ function showRoom(room) {
   $("paint").onclick = () => show("room");
   wear(style);
   const myCat = h("button", { type: "button", id: "mycat", ariaLabel: "Мій котик: змінити", onclick: () => show("maker") });
+  let chatUI = null;
   function show(next) {
     const was = view, p = mine();
     view = next;
-    if (next === "table") checkMirror();
+    if (next === "table") { checkMirror(); wakeSelf(); } else { hideAsk(); doodleUI.close(); chatUI?.close(); }
     exit(next === "gaze" ? () => gaze.stop() || leaveWindow() : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
     document.body.toggleAttribute("data-street", next === "gaze");
@@ -318,17 +320,64 @@ function showRoom(room) {
   cleanup.push(mountBite(h, myCat, guest, () => ({ look: cats.get(me), food: myFood(), busy: view !== "table" || Boolean(wand) }), wake));
   // Поки ви пишете, друзі бачать, що ваш котик пише; на вашому екрані він не змінюється (рішення власника 29.12). Текст нікуди не йде, лише «пише» або «кинув»
   const writing = createWriting(text, store, room.id, me, (ids) => scene.writers(ids), (id) => scene.threw(id));
-  cleanup.push(() => writing.end(), store.watchSleep(room.id, (ids) => scene.sleepers(ids.filter((x) => x !== me))));
-  let doodleMap = new Map(), askEl = null, askTimer = 0, mirrorShown = false, noteWasHidden = false;
+  let doodleMap = new Map(), onlineMap = new Map(), prevSleep = new Set(), seenSleepOnce = false, askEl = null, askTimer = 0, mirrorShown = false;
+  let sleeping = true, idleTimer = 0, lastBeat = 0;
+  const IDLE_MS = 90000, BEAT_MS = 50000, ONLINE_TTL = 120000; // 1,5 хв без дій або згорнута вкладка — котик засинає; 2 хв без сигналу — спить
+  const beatOnline = (force = false) => {
+    if (sleeping || view !== "table" || !mine() || document.hidden || room.drawAt <= store.now()) return;
+    if (!force && Date.now() - lastBeat < BEAT_MS) return;
+    lastBeat = Date.now();
+    store.saveSleep(room.id, false).catch(console.warn);
+  };
+  const setSleep = (yes) => {
+    if (yes === sleeping) return;
+    if (!yes && (view !== "table" || !mine() || document.hidden || room.drawAt <= store.now())) return;
+    sleeping = yes;
+    if (yes) store.saveSleep(room.id, true).catch(console.warn);
+    else { beatOnline(true); checkMirror(); }
+  };
+  const wakeSelf = () => {
+    clearTimeout(idleTimer);
+    if (sleeping) setSleep(false);
+    else beatOnline(false);
+    if (view === "table" && mine() && !document.hidden && room.drawAt > store.now()) {
+      idleTimer = setTimeout(() => setSleep(true), IDLE_MS);
+    }
+  };
+  const syncSleep = () => {
+    const now = store.now();
+    const next = new Set(people.filter((p) => p.id !== me && !(now - (onlineMap.get(p.id) ?? 0) < ONLINE_TTL)).map((p) => p.id));
+    if (seenSleepOnce && view === "table") {
+      for (const id of prevSleep) if (!next.has(id) && doodleMap.get(id)?.length) scene.giggle(id);
+    }
+    prevSleep = next;
+    scene.sleepers([...next]);
+  };
+  const onVis = () => (document.hidden ? (clearTimeout(idleTimer), setSleep(true)) : wakeSelf());
+  const onHide = () => { clearTimeout(idleTimer); setSleep(true); };
+  addEventListener("pointerdown", wakeSelf, { passive: true });
+  addEventListener("keydown", wakeSelf, { passive: true });
+  document.addEventListener("visibilitychange", onVis);
+  addEventListener("pagehide", onHide);
+  const sleepTick = setInterval(() => { beatOnline(false); syncSleep(); }, 5000);
+  cleanup.push(
+    () => writing.end(),
+    () => { clearTimeout(idleTimer); clearInterval(sleepTick); removeEventListener("pointerdown", wakeSelf); removeEventListener("keydown", wakeSelf); document.removeEventListener("visibilitychange", onVis); removeEventListener("pagehide", onHide); store.saveSleep(room.id, true).catch(console.warn); },
+    store.watchSleep(room.id, (map) => {
+      onlineMap = map;
+      syncSleep();
+      seenSleepOnce = true;
+    })
+  );
   const hideAsk = () => {
     clearTimeout(askTimer);
-    if (askEl) { askEl.remove(); askEl = null; if (!noteWasHidden && view === "table") $("note").hidden = false; }
+    if (askEl) { askEl.remove(); askEl = null; document.body.removeAttribute("data-ask"); }
   };
   const doodleUI = createDoodle(h, {
     toast,
     onSave(targetId, strokes) {
-      store.saveDoodle(room.id, targetId, strokes);
-      toast(strokes.length ? "Розмальовано! За мить прокинеться…" : "Стерто!");
+      store.saveDoodle(room.id, targetId, strokes).catch((e) => { console.warn(e); toast("Не вдалося зберегти малюнок."); });
+      toast(strokes.length ? (store.demo ? "Розмальовано! За мить прокинеться…" : "Розмальовано! Друзі вже бачать") : "Стерто!");
       // У демо за 4,5 секунди розмальований друг прокидається, сусіди сміються, і він мило вмивається!
       if (store.demo && strokes.length) {
         const t1 = setTimeout(() => {
@@ -346,7 +395,7 @@ function showRoom(room) {
     },
     onWash() {
       scene.wash(me);
-      store.clearDoodle(room.id, me);
+      store.clearDoodle(room.id, me).catch(console.warn);
       toast("Чистенький котик!");
       // У демо також показуємо миле вмивання прямо на Софії за столом, щоб одразу було видно анімацію
       if (store.demo && doodleMap.get("sofia4")?.length) {
@@ -363,20 +412,24 @@ function showRoom(room) {
     if (view !== "table") return;
     hideAsk();
     const mkPen = () => { const s = h("span", { className: "d-ico", ariaHidden: "true" }); s.innerHTML = ICON_MARKER; return s; };
-    const goPaint = () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); };
-    // Погоджена нижня біла картка в стилі #note (ховає жовтий стікер на час показу, щоб не визирав з-під країв)
-    noteWasHidden = $("note").hidden;
-    $("note").hidden = true;
+    const goPaint = (e) => {
+      e?.stopPropagation?.();
+      hideAsk();
+      try { doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); }
+      catch (err) { console.error(err); toast("Не вдалося відкрити малювання."); }
+    };
+    // Погоджена нижня біла картка в стилі #note (візуально ховає жовтий стікер, але не ламає фокус поля)
+    document.body.setAttribute("data-ask", "");
     askEl = h("div", { className: "paint-ask ask-note" },
       h("div", { className: "ask-who" },
         portrait(cat.look),
         h("div", {}, h("b", { textContent: `${cat.name} спить` }), h("small", { textContent: "Поки спить — можна розмалювати" }))
       ),
       h("button", { type: "button", className: "main", onclick: goPaint }, mkPen(), h("span", { textContent: "Розмалювати" })),
-      h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: hideAsk })
+      h("button", { type: "button", className: "link", textContent: "Не чіпати, хай спить", onclick: (e) => { e?.stopPropagation?.(); hideAsk(); } })
     );
     document.body.appendChild(askEl);
-    askTimer = setTimeout(hideAsk, 7000);
+    askTimer = setTimeout(hideAsk, 12000);
   });
   const checkMirror = () => {
     if (mirrorShown || view !== "table" || !doodleMap.get(me)?.length) return;
@@ -389,9 +442,35 @@ function showRoom(room) {
     }, 1500);
     cleanup.push(() => clearTimeout(t));
   };
-  cleanup.push(hideAsk, () => doodleUI.close(), () => scene.onSleepTap(() => {}), store.watchDoodles(room.id, (map) => {
+  text.addEventListener("focus", hideAsk);
+  chatUI = createChatUI(h, {
+    onSend(msg) {
+      wake();
+      store.saveChat(room.id, msg).catch((e) => { console.warn(e); toast("Не вдалося відправити повідомлення."); });
+    },
+  });
+  const placeChat = () => chatUI.place(myCat);
+  addEventListener("resize", placeChat);
+  visualViewport?.addEventListener("resize", placeChat);
+  cleanup.push(
+    hideAsk,
+    () => text.removeEventListener("focus", hideAsk),
+    () => doodleUI.destroy(),
+    () => { removeEventListener("resize", placeChat); visualViewport?.removeEventListener("resize", placeChat); chatUI.destroy(); },
+    () => scene.onSleepTap(() => {}),
+    store.watchChat(room.id, ({ id, text: msg }) => {
+      if (view !== "table" || !msg) return;
+      if (id === me) chatUI.showOwn(msg);
+      else scene.sayChat(id, msg);
+    }),
+    store.watchDoodles(room.id, (map) => {
+    const prev = doodleMap;
     doodleMap = map;
     scene.doodles(map);
+    if (!map.get(me)?.length) mirrorShown = false;
+    if (view === "table") {
+      for (const [id, old] of prev) if (id !== me && old?.length && !map.get(id)?.length) scene.wash(id);
+    }
     checkMirror();
   }));
   $("test").onclick = () => { store.fastForward(room.drawAt - store.now() > 61000 ? room.drawAt - 60500 : room.drawAt); tick(); }; // спершу остання хвилина, потім одразу 00:00
@@ -472,6 +551,8 @@ function showRoom(room) {
     if (!view || (view === "table" && !isIn)) return show(isIn ? "table" : room.ownerId === me ? "maker" : "intro");
     const atTable = view === "table";
     if (isIn) { dropWand(); myCat.replaceChildren(buddy(cats.get(me))); }
+    chatUI.setVisible(atTable && isIn && room.drawAt - store.now() >= 68000);
+    if (atTable && isIn) requestAnimationFrame(placeChat);
     const friends = people.filter((p) => p.id !== me).length;
     nav(...(view === "gaze" ? [button("До столу", leaveWindow)] : view === "room" ? [button("Готово", leaveRoom)] : atTable && friends ? [button(`Друзі: ${friends}`, showPeople)] : []));
     $("alone").hidden = !atTable || friends > 0;
@@ -538,7 +619,7 @@ function showRoom(room) {
   edit(null);
   // Після розподілу підписки вже не потрібні, тож помилки в той момент ігноруємо.
   const fail = (e) => { if (store.now() < room.drawAt) explain(e); };
-  cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); }, fail));
+  cleanup.push(store.watchParticipants(room.id, (v) => { people = v; update(); syncSleep(); wakeSelf(); }, fail));
   // Організатор щось змінив: кімната оновлюється в усіх. Поки він сам обирає, його вибір не чіпаємо
   cleanup.push(store.watchLook(room.id, (look) => { if (view === "room" || !look || look === room.look) return; room.look = look; wear((style = styleFrom(look)), true); }), () => dresser.close());
   cleanup.push(store.watchMyCards(room.id, (v) => { cards = v; counted = true; if (view) update(); }, fail));
@@ -711,6 +792,10 @@ try {
   account = createAccount({ h, button, note, toast, exit, tone, store, tables, home: showHome, leaving: stats.moved, joined: stats.google });
   addEventListener("hashchange", () => route().catch(crash));
   phoneBack(() => {
+    const doodleBack = document.querySelector(".doodle-layer:not([hidden]) .d-left, .doodle-layer:not([hidden]) .d-right");
+    if (doodleBack) return () => doodleBack.click();
+    const askClose = document.querySelector(".paint-ask .link");
+    if (askClose) return () => askClose.click();
     const cat = document.querySelector("#treat.open .t-x");
     if (cat) return () => cat.click();
     if (!$("share").hidden) return sharing.close;

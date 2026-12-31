@@ -258,6 +258,10 @@ body:is([data-lit]:not([data-mini]),[data-street]):is([data-tone=table],[data-to
 .d-card{position:relative;background:#fff;color:var(--ink);border-radius:30px;padding:18px 18px 18px;width:100%;max-width:440px;margin:0 auto;display:grid;gap:14px;box-shadow:0 12px 32px #0f0e0f24}
 .d-paint-bar{padding:14px;border-radius:28px;gap:0}
 .d-paint-bar .duo{margin-top:0}
+.d-trio{display:grid;grid-template-columns:auto 1fr 60px;gap:8px;align-items:stretch}
+.d-trio .main{min-height:56px;border-radius:20px;padding:6px 14px}
+.d-cam-btn{min-height:56px;padding:0;border-radius:18px;background:var(--yellow);color:var(--ink);display:grid;place-items:center}
+.d-cam-btn .d-ico{width:24px;height:24px}
 .d-erase-btn{position:absolute;right:6px;bottom:calc(100% + 104px);width:54px;height:54px;min-height:0;padding:0;border-radius:50%;background:#fff;box-shadow:0 4px 16px #0f0e0f2b,0 0 0 3px var(--ink);display:grid;place-items:center;transition:transform .16s cubic-bezier(.3,1.5,.5,1),background .14s;z-index:2}
 .d-erase-btn .d-ico{width:28px;height:34px}
 .d-erase-btn[aria-pressed="true"]{background:var(--yellow);box-shadow:0 6px 18px #0f0e0f33,0 0 0 4px var(--ink);transform:scale(1.1)}

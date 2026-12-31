@@ -259,7 +259,7 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
     const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад", onclick: close }, svg(ICON_BACK));
     const camBtn = h("button", {
       type: "button",
-      className: "d-circle d-right",
+      className: "d-cam-btn",
       ariaLabel: "Сфотографувати",
       onclick: () => openShot(cat, strokes)
     }, svg(ICON_CAM));
@@ -314,12 +314,11 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
         h("div", { className: "d-head" },
           h("h2", { textContent: `${cat.name} спить` }),
           h("p", { textContent: "Малюй пальцем · гортай кольори знизу" })
-        ),
-        camBtn
+        )
       ),
       h("div", { className: "d-stage" }, canvas),
       h("div", { className: "d-card d-paint-bar" },
-        h("div", { className: "duo" }, undoBtn, doneBtn)
+        h("div", { className: "d-trio" }, undoBtn, doneBtn, camBtn)
       )
     );
     root.hidden = false;

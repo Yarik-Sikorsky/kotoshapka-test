@@ -1,6 +1,9 @@
 // Розмалювати сплячого котика: екран малювання (вертикальний барабан фломастерів як у шахедах + окрема гумка), дзеркало та відмальовка штрихів.
 import { INK, catSide, drawCat, drawFace, on } from "./paint.js";
 import { B, O, S, clip, path, put } from "./brush.js";
+import { drawSleepAbove, drawSleepFace, sleepKind } from "./sleep.js";
+import { hash } from "./cats.js";
+import { meow } from "./sound.js";
 
 export const PENS = [
   { name: "Фіолетовий", col: "#8b5cf6" },
@@ -79,8 +82,42 @@ export function drawDoodle(g, strokes, alpha = 1) {
   g.restore();
 }
 
-/** Генерує фото-листівку 1080×1350 із розмальованим сплячим котиком і написом «А я все-таки художник :)» (без імен друзів). */
-function renderArtPhoto(cat, strokes) {
+/** Малює живий кадр сплячого розмальованого котика (у віртуальних координатах 820×720 — і для видошукача, і для полароїда). */
+function drawSleepShotFrame(g, x, y, w, h, cat, strokes, sec, calm) {
+  const kind = sleepKind(cat.id);
+  const phase = (hash(String(cat.id)) % 100) * 0.0628;
+  const breathe = calm ? 0 : Math.sin(sec * 2.1 + phase) * 5;
+  g.save();
+  g.translate(x, y);
+  g.scale(w / 820, h / 720);
+  g.fillStyle = "#7a5cff";
+  g.fillRect(0, 0, 820, 720);
+  // Зірочки на фоні
+  for (const [sx, sy, sr] of [[110, 110, 14], [710, 130, 16], [170, 290, 10], [670, 310, 11]]) {
+    S(g, `M${sx},${sy - sr} l${sr * 0.3},${sr * 0.7} l${sr * 0.7},${sr * 0.3} l${-sr * 0.7},${sr * 0.3} l${-sr * 0.3},${sr * 0.7} l${-sr * 0.3},${-sr * 0.7} l${-sr * 0.7},${-sr * 0.3} l${sr * 0.7},${-sr * 0.3}Z`, "#fff6b8");
+  }
+  const half = Math.max(150, catSide(cat.look.size, 180), catSide(cat.look.size, 280), catSide(cat.look.size, 360));
+  const sc = Math.min(2.05, 360 / (half + 14));
+  on(g, 29, () => {
+    g.save();
+    g.translate(410, (cat.look.hat ? 250 : 210) + breathe);
+    g.scale(sc, sc);
+    drawCat(cat.look);
+    drawFace(cat.look, { blink: true, look: [0, 0] });
+    drawSleepFace(g, kind, sec, phase, calm, 1);
+    drawDoodle(g, strokes, 1);
+    g.restore();
+  });
+  // Хмарка з рибкою або Zzz — у масштабі 2.1, щоб відповідали пропорціям столу
+  g.save();
+  g.scale(2.1, 2.1);
+  drawSleepAbove(g, kind, 252, 112 + breathe * 0.48, 0.38, sec, phase, calm, 1);
+  g.restore();
+  g.restore();
+}
+
+/** Генерує фото-листівку 1080×1350 із зафіксованим моментом сну котика й написом «А я все-таки художник :)» (без імен друзів). */
+function renderArtPhoto(cat, strokes, snapSec = 1.2, calm = false) {
   const W = 1080, H = 1350;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
@@ -103,30 +140,11 @@ function renderArtPhoto(cat, strokes) {
   B(g, px + 14, py + 18, pw, ph, "rgba(15,14,15,0.22)", 0, 44);
   B(g, px, py, pw, ph, "#ffffff", 10, 44, INK);
 
-  // Внутрішнє вікно фото
+  // Внутрішнє вікно фото — точний момент, який гравець зняв у видошукачі
   const ix = px + 44, iy = py + 44, iw = pw - 88, ih = 720;
   B(g, ix, iy, iw, ih, "#7a5cff", 8, 28, INK);
   clip(g, () => { g.beginPath(); g.roundRect(ix + 4, iy + 4, iw - 8, ih - 8, 24); }, () => {
-    // Зірочки на фоні
-    for (const [sx, sy, sr] of [[110, 110, 14], [710, 130, 16], [170, 290, 10], [670, 310, 11]]) {
-      S(g, `M${ix + sx},${iy + sy - sr} l${sr * 0.3},${sr * 0.7} l${sr * 0.7},${sr * 0.3} l${-sr * 0.7},${sr * 0.3} l${-sr * 0.3},${sr * 0.7} l${-sr * 0.3},${-sr * 0.7} l${-sr * 0.7},${-sr * 0.3} l${sr * 0.7},${-sr * 0.3}Z`, "#fff6b8");
-    }
-    const half = Math.max(150, catSide(cat.look.size, 180), catSide(cat.look.size, 280), catSide(cat.look.size, 360));
-    const sc = Math.min(2.05, 360 / (half + 14));
-    on(g, 29, () => {
-      g.save();
-      g.translate(ix + iw / 2, iy + (cat.look.hat ? 250 : 210));
-      g.scale(sc, sc);
-      drawCat(cat.look);
-      drawFace(cat.look, { blink: true, look: [0, 0] });
-      drawDoodle(g, strokes, 1);
-      g.restore();
-    });
-    // Zzz біля сплячого котика
-    g.font = "900 54px Rubik,Arial"; g.textAlign = "center"; g.lineWidth = 12; g.lineJoin = "round"; g.strokeStyle = INK; g.fillStyle = "#fff6b8";
-    g.strokeText("z", ix + iw - 125, iy + 185); g.fillText("z", ix + iw - 125, iy + 185);
-    g.font = "900 74px Rubik,Arial";
-    g.strokeText("Z", ix + iw - 78, iy + 122); g.fillText("Z", ix + iw - 78, iy + 122);
+    drawSleepShotFrame(g, ix, iy, iw, ih, cat, strokes, snapSec, calm);
   });
 
   // Підпис на полароїді
@@ -261,7 +279,7 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
       type: "button",
       className: "d-cam-btn",
       ariaLabel: "Сфотографувати",
-      onclick: () => openShot(cat, strokes)
+      onclick: () => openCamera(cat, strokes)
     }, svg(ICON_CAM));
 
     const syncTools = () => {
@@ -326,10 +344,69 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
     raf = requestAnimationFrame(drawFrame);
   }
 
-  /** Прев'ю фото розмальованого котика з кнопкою «Надіслати» й текстом «А я все-таки художник :)». */
-  function openShot(cat, strokes) {
+  /** Живий видошукач (як у спільному фото): котик продовжує спати, гравець сам ловить момент і тисне затвор. */
+  function openCamera(cat, strokes) {
     cancelAnimationFrame(raf); raf = 0;
-    const photoCanvas = renderArtPhoto(cat, strokes);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const VW = 410, VH = 360;
+    const canvas = h("canvas", { className: "d-cam-canvas" });
+    canvas.width = VW * 2; canvas.height = VH * 2;
+    const g = canvas.getContext("2d");
+    const flash = h("i", { className: "flash" });
+    const finder = h("div", { className: "finder" }, h("i"), h("i"), h("i"), h("i"));
+    const frame = h("div", { className: "d-cam-frame" }, canvas, finder, flash);
+
+    let frozen = null, snapTimer = 0;
+    const backToPaint = () => { clearTimeout(snapTimer); openPaint(cat, strokes); };
+    const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад до малювання", onclick: backToPaint }, svg(ICON_BACK));
+
+    const shutter = h("button", {
+      type: "button",
+      className: "shutter",
+      ariaLabel: "Зробити фото",
+      onclick: () => {
+        if (frozen !== null) return;
+        frozen = performance.now() / 1000;
+        shutter.disabled = true;
+        flash.classList.remove("on");
+        void flash.offsetWidth;
+        flash.classList.add("on");
+        meow(cat.look.voice);
+        snapTimer = setTimeout(() => openShot(cat, strokes, frozen), 460);
+      }
+    });
+
+    const loop = (now) => {
+      const sec = frozen ?? now / 1000;
+      g.setTransform(2, 0, 0, 2, 0, 0);
+      drawSleepShotFrame(g, 0, 0, VW, VH, cat, strokes, sec, calm);
+      if (frozen === null && !calm) raf = requestAnimationFrame(loop);
+    };
+
+    root.className = "doodle-layer doodle-cam";
+    root.replaceChildren(
+      h("div", { className: "d-top" },
+        back,
+        h("div", { className: "d-head" },
+          h("h2", { textContent: "Зроби фото!" }),
+          h("p", { textContent: "Тисни, поки котик спить" })
+        )
+      ),
+      h("div", { className: "d-stage" }, frame),
+      h("div", { className: "d-cam-bar" },
+        shutter,
+        h("p", { className: "d-cam-hint", textContent: "Злови кумедний момент" })
+      )
+    );
+    root.hidden = false;
+    raf = requestAnimationFrame(loop);
+  }
+
+  /** Прев'ю фото розмальованого котика з кнопкою «Надіслати» й текстом «А я все-таки художник :)». */
+  function openShot(cat, strokes, snapSec = 1.2) {
+    cancelAnimationFrame(raf); raf = 0;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const photoCanvas = renderArtPhoto(cat, strokes, snapSec, calm);
     const img = h("img", { className: "d-shot-img", alt: "А я все-таки художник :)", src: photoCanvas.toDataURL("image/jpeg", 0.92) });
     let blob = null;
     photoCanvas.toBlob((b) => { blob = b; }, "image/png");
@@ -348,7 +425,7 @@ export function createDoodle(h, { onSave, onWash, toast = () => {} }) {
     const backToPaint = () => openPaint(cat, strokes);
     const back = h("button", { type: "button", className: "d-circle d-left", ariaLabel: "Назад до малювання", onclick: backToPaint }, svg(ICON_BACK));
     const sendBtn = h("button", { type: "button", className: "main", textContent: "Надіслати", onclick: send });
-    const retBtn = h("button", { type: "button", className: "link", textContent: "Повернутися до малювання", onclick: backToPaint });
+    const retBtn = h("button", { type: "button", className: "link", textContent: "Перезняти", onclick: () => openCamera(cat, strokes) });
 
     root.className = "doodle-layer doodle-shot";
     root.replaceChildren(

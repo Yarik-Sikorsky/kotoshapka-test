@@ -8,6 +8,7 @@ import { phoneBack } from "./back.js";
 import { isFood } from "./food.js";
 import { createSnack, mountBite } from "./snack.js";
 import { createWriting } from "./pyshe.js";
+import { createDoodle } from "./doodle.js";
 import { createDresser } from "./dresser.js";
 import { createGaze } from "./gaze.js";
 import { styleCode, styleFrom } from "./rooms.js";
@@ -290,6 +291,7 @@ function showRoom(room) {
   function show(next) {
     const was = view, p = mine();
     view = next;
+    if (next === "table") checkMirror();
     exit(next === "gaze" ? () => gaze.stop() || leaveWindow() : next === "room" ? leaveRoom : next === "snack" ? () => show("maker") : next === "maker" && p ? () => show("table") : next === "maker" && room.ownerId !== me ? () => show("intro") : next === "intro" && !tables.list(store.now()).length ? null : toTables);
     tone({ intro: "home", maker: "make", snack: "make", table: "table", room: "table", gaze: "table", full: "table" }[next], next !== "intro");
     document.body.toggleAttribute("data-street", next === "gaze");
@@ -317,6 +319,45 @@ function showRoom(room) {
   // Поки ви пишете, друзі бачать, що ваш котик пише; на вашому екрані він не змінюється (рішення власника 29.12). Текст нікуди не йде, лише «пише» або «кинув»
   const writing = createWriting(text, store, room.id, me, (ids) => scene.writers(ids), (id) => scene.threw(id));
   cleanup.push(() => writing.end(), store.watchSleep(room.id, (ids) => scene.sleepers(ids.filter((x) => x !== me))));
+  let doodleMap = new Map(), askEl = null, askTimer = 0, mirrorShown = false;
+  const hideAsk = () => { clearTimeout(askTimer); askEl?.remove(); askEl = null; };
+  const doodleUI = createDoodle(h, {
+    onSave(targetId, strokes) {
+      store.saveDoodle(room.id, targetId, strokes);
+      toast(strokes.length ? "Розмальовано! Хі-хі 🖍️" : "Стерто!");
+    },
+    onWash() {
+      scene.wash(me);
+      store.clearDoodle(room.id, me);
+      toast("Чистенький котик! 🫧");
+    },
+  });
+  scene.onSleepTap((cat) => {
+    if (view !== "table") return;
+    hideAsk();
+    askEl = h("div", { className: "paint-ask" },
+      h("b", { textContent: `${cat.name} спить… 💤` }),
+      h("button", { type: "button", textContent: "🖍️ Розмалювати!", onclick: () => { hideAsk(); doodleUI.openPaint(cat, doodleMap.get(cat.id) ?? []); } })
+    );
+    document.body.appendChild(askEl);
+    askTimer = setTimeout(hideAsk, 5000);
+  });
+  const checkMirror = () => {
+    if (mirrorShown || view !== "table" || !doodleMap.get(me)?.length) return;
+    mirrorShown = true;
+    scene.giggle(me);
+    const t = setTimeout(() => {
+      if (view !== "table" || !doodleMap.get(me)?.length) return;
+      const myLook = cats.get(me) ?? lookOf(randomCat());
+      doodleUI.openMirror({ id: me, name: "Ти", look: myLook }, doodleMap.get(me));
+    }, 1500);
+    cleanup.push(() => clearTimeout(t));
+  };
+  cleanup.push(hideAsk, () => doodleUI.close(), () => scene.onSleepTap(() => {}), store.watchDoodles(room.id, (map) => {
+    doodleMap = map;
+    scene.doodles(map);
+    checkMirror();
+  }));
   $("test").onclick = () => { store.fastForward(room.drawAt - store.now() > 61000 ? room.drawAt - 60500 : room.drawAt); tick(); }; // спершу остання хвилина, потім одразу 00:00
   function edit(card) {
     editing = card;

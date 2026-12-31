@@ -7,6 +7,8 @@ import { CONFETTI, drawConfetti } from "./confetti.js";
 import { drawBackCat, duckAt } from "./gaze.js";
 import { drawWriter, penFace } from "./pyshe.js";
 import { GRUMBLE, drawSleepAbove, drawSleepFace, sleepKind } from "./sleep.js";
+import { drawDoodle } from "./doodle.js";
+import { O, S } from "./brush.js";
 import { drawBack, drawFrameOf, drawFront, drawGarlandOf, drawHatOf, drawLive, drawMood, drawTableOf, drawTreeOf, glowOf, hangOf, isLit, paneOf } from "./rooms.js";
 import { hash } from "./cats.js";
 import { FOODS, IDLE, MEAL, drawFood, drawHeld, isFood, mealAt } from "./food.js";
@@ -172,6 +174,7 @@ export function createScene(canvas) {
   let turn = 0; // який листочок зараз показуємо
   const flying = new Set();
   let writers = [], sleepers = []; // хто з друзів зараз пише побажання або спить
+  let doodles = new Map(), washing = new Map(), giggleUntil = 0, giggleWho = null, onSleepTap = () => {};
   let nextMeal = 0; // коли хтось із друзів знову відкусить від своєї страви
   let PAWS = 335, treeLights = [];
   let star = null, big = null, stage = "empty"; // star: великий кіт на екрані; stage: який екран малюємо
@@ -354,7 +357,7 @@ export function createScene(canvas) {
   }
   function tap(s) {
     const now = performance.now();
-    if ((s.nap ?? 0) > 0.5) return grumble(s, now);
+    if ((s.nap ?? 0) > 0.5) { grumble(s, now); onSleepTap({ id: s.id, name: s.name, look: s.look }); return; }
     s.taps = (s.taps ?? []).filter((t) => now - t < 3000); s.taps.push(now);
     hush();
     const tired = s.taps.length > 4;
@@ -456,7 +459,11 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
       if (s.away >= 1) continue; // пішов: не малюємо зовсім
       if (now > s.next + 140) s.next = now + 2200 + Math.random() * 4500;
       const up = s.hop + (calm ? 0 : Math.sin(sec * 1.3 + s.phase) * 0.8), at = at0 >= 0 && at0 < ALARM.calm ? [W / 2, 195] : target && target !== s ? [target.x, target.t] : final ? [W / 2, 90] : [W / 2, mine ? 760 : HAT], dx = at[0] - s.x, dy = at[1] - s.t - s.s * 70, d = Math.hypot(dx, dy) || 1;
-      const pet = s.pet && now < s.pet.until ? s.pet : null, m = s.meal && at0 < 0 ? mealAt((now - s.meal) / 1000) : null, mood = pet ? pet.mood : m?.mood ? m.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : bravo > 0.2 ? (s.phase % 3 === 0 ? "laugh" : "purr") : s.mood;
+      const pet = s.pet && now < s.pet.until ? s.pet : null, m = s.meal && at0 < 0 ? mealAt((now - s.meal) / 1000) : null;
+      const wAt = washing.get(s.id), wP = wAt ? (now - wAt) / 2600 : -1;
+      if (wP >= 1) washing.delete(s.id);
+      const giggling = now < giggleUntil && giggleWho && s.id !== giggleWho && !(s.nap > 0.4) && !s.away && at0 < 0;
+      const mood = wP >= 0 && wP < 1 ? "purr" : giggling ? "laugh" : (now < giggleUntil && s.id === giggleWho) ? "wide" : pet ? pet.mood : m?.mood ? m.mood : at0 >= 0 ? (at0 < 0.7 ? null : at0 < ALARM.calm ? "wide" : at0 < ALARM.end - 0.6 ? "purr" : null) : last60 !== null && last60 <= 10 ? "wide" : bravo > 0.2 ? (s.phase % 3 === 0 ? "laugh" : "purr") : s.mood;
       if (!pet) s.pet = null;
       // Пише побажання: олівець ховається на час тривоги, оплесків, останньої хвилини й коли кіт кудись пішов
       const writes = stage === "table" && writers.includes(s.id) && !final && at0 < 0 && bravo < 0.05 && !s.trip && !s.away; if (writes && !s.pen) s.penAt = now;
@@ -474,7 +481,21 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
       view.drawImage(s.sprite, -CAT.half * s.s, -CAT.top * s.s, 2 * CAT.half * s.s, s.height + CAT.top * s.s);
       view.scale(s.s, s.s);
       on(view, null, () => drawFace(s.look, { mood: s.nap > 0.4 && !pet ? null : mood, blink: s.nap > 0.4 || (!calm && now > s.next), look: face.look }));
+      const strokes = doodles.get(s.id);
+      if (strokes?.length) drawDoodle(view, strokes, wP >= 0 && wP < 1 ? Math.max(0, 1 - wP) : 1);
       if (s.nap > 0.15 && !pet) on(view, null, () => drawSleepFace(view, sleepKind(s.id), sec, s.phase, calm, s.nap));
+      if (giggling) {
+        const b = calm ? 0 : Math.sin(sec * 18 + s.phase) * 5;
+        S(view, `M90,220 Q60,150 18,${128 + b} Q-8,${118 + b} -2,${144 + b} Q14,${174 + b} 56,228 Z`, s.look.col, 8);
+        O(view, 6, 136 + b, 26, 20, s.look.col, 8);
+      }
+      if (wP >= 0 && wP < 1) {
+        const rx = calm ? 0 : Math.cos(sec * 11) * 16, ry = calm ? 0 : Math.sin(sec * 11) * 12;
+        S(view, `M108,210 Q84,132 ${40 + rx},${94 + ry} Q${12 + rx},${80 + ry} ${12 + rx},${110 + ry} Q${28 + rx},${154 + ry} 74,218 Z`, s.look.col, 8);
+        O(view, 24 + rx, 102 + ry, 28, 22, s.look.col, 8);
+        O(view, 74 + rx * 0.4, 72 - wP * 26, 11, 11, "rgba(185,240,255,0.85)", 4);
+        O(view, -46 - rx * 0.3, 52 - wP * 18, 8, 8, "rgba(255,248,184,0.9)", 3);
+      }
       if (s.nap > 0.2) naps.push([s, s.x, s.t - up + napDrop]);
       s.arm = 0; s.held = null;
       if (s.meal && now - s.meal > MEAL * 1000) s.meal = null;
@@ -607,6 +628,18 @@ const CALL = 0.75, FIGHT = 0.58; // гучність сирени: звичай�
     writers(ids) { writers = ids; },
     /** Хто з друзів зараз спить (відійшов): номери. */
     sleepers(ids) { sleepers = ids; },
+    /** Малюнки фломастером на обличчях котиків: Map(id -> strokes). */
+    doodles(map) { doodles = map; },
+    /** Усі котики за столом хихочуть («хі-хі-хі» і лапка до рота). */
+    giggle(who) {
+      giggleWho = who; giggleUntil = performance.now() + 4200;
+      const lines = ["Хі-хі-хі! 🤭", "Ха-ха! 😂", "Ой, не можу!"];
+      seats.filter((s) => s.id !== who && !s.away && !(s.nap > 0.4)).slice(0, 3).forEach((s, i) => setTimeout(() => say(s, lines[i % lines.length]), i * 320));
+    },
+    /** Миле вмивання лапкою, яке бачать усі за столом. */
+    wash(id) { const s = seats.find((x) => x.id === id); washing.set(id, performance.now()); if (s) say(s, "Вмивається… 🫧"); },
+    /** Коли натиснули на сплячого котика. */
+    onSleepTap(f) { onSleepTap = f; },
     /** Друг дописав: його записка летить у шапку. */
     async threw(id) { const s = seats.find((x) => x.id === id); if (!s || s.away || stage !== "table" || last60 !== null || gazing) return; await fly([s.x, s.t + 225 * s.s], [W / 2, HAT - 6], 1000, 48 * s.s, 11); s.pet = { mood: "purr", until: performance.now() + 1100 }; },
     throwIn: () => fly([W / 2, 720], [W / 2, HAT - 6], 800, 60, 11),

@@ -128,9 +128,12 @@ export async function createStore(config) {
         first = false; cb([...now].map(([id, w]) => ({ id, ...w })));
       }, console.warn);
     },
-    // Хто спить (відійшов): підключимо до бази разом із наступним оновленням firestore.rules
+    // Хто спить (відійшов) та малюнки на сплячих: підключимо до бази разом із наступним оновленням firestore.rules
     async saveSleep() {},
     watchSleep: () => () => {},
+    watchDoodles: () => () => {},
+    async saveDoodle() {},
+    async clearDoodle() {},
     // Приймач: один запис на стіл, хто й що ввімкнув. База приймає не частіше ніж раз на 5 секунд
     saveSong: (id, song) => fs.setDoc(fs.doc(db, "rooms", id, "radio", "now"), { by: me, song, at: fs.serverTimestamp() }),
     watchSong: (id, cb) => fs.onSnapshot(fs.doc(db, "rooms", id, "radio", "now"), (s) => { const t = s.data(); if (t?.at) cb({ from: t.by, song: t.song, at: t.at.toMillis() }); }, console.warn),

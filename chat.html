@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Котошапка · Тест спілкування (хмарки біля рота)</title>
+<style>
+@font-face{font-family:Rubik;font-weight:500;font-display:swap;src:url(fonts/rubik-cyrillic-500.woff2) format("woff2")}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(fonts/rubik-cyrillic-700.woff2) format("woff2")}
+@font-face{font-family:Rubik;font-weight:900;font-display:swap;src:url(fonts/rubik-cyrillic-900.woff2) format("woff2")}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#7a5cff;font:500 15px/1.25 Rubik,Arial,sans-serif;color:#0f0e0f}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none}
+.top{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:8;pointer-events:none}
+.top button,.top span{pointer-events:auto}
+.pill{background:#fff;color:#0f0e0f;border:2.4px solid #0f0e0f;border-radius:99px;padding:7px 13px;font:800 13px Rubik,Arial,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:pointer}
+.pill.gold{background:#ffc93c}
+.pill:active{transform:scale(.96)}
+
+.card-wrap{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:420px;margin:0 auto;z-index:10}
+.me-cat{position:absolute;right:14px;top:-54px;width:96px;height:66px;pointer-events:none;z-index:12}
+.card{position:relative;background:#fff;border:3px solid #0f0e0f;border-radius:24px;padding:14px 14px 13px;box-shadow:0 12px 30px rgba(0,0,0,.26);display:grid;gap:10px;transition:background .2s}
+.card.chat-mode{background:#fffdf5}
+.head-row{display:flex;justify-content:space-between;align-items:center;padding:0 2px}
+.head-title{font:800 13.5px Rubik,Arial,sans-serif;color:#5e586a}
+.card.chat-mode .head-title{color:#0f0e0f}
+.counter{font:700 12px Rubik,Arial,sans-serif;color:#8a8496;font-variant-numeric:tabular-nums}
+
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;border:2px solid #0f0e0f;border-radius:99px;background:#fff3c4;color:#0f0e0f;font:700 12px Rubik,Arial,sans-serif;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.chips button:active{transform:scale(.95)}
+
+.field{width:100%;border:0;border-radius:14px;background:#f3efe6;padding:11px 13px;font:500 15px Rubik,Arial,sans-serif;color:#0f0e0f;outline:none}
+.field:focus{box-shadow:inset 0 0 0 2px #0f0e0f}
+
+.actions{display:flex;gap:8px;align-items:stretch}
+.main-btn{flex:1;border:2.8px solid #0f0e0f;border-radius:16px;background:#ffc93c;color:#0f0e0f;font:800 15.5px Rubik,Arial,sans-serif;padding:11px 14px;cursor:pointer}
+.main-btn:active{transform:scale(.98)}
+.mode-btn{width:54px;flex:0 0 54px;border:2.8px solid #0f0e0f;border-radius:16px;background:#fff;color:#0f0e0f;font-size:21px;display:grid;place-items:center;cursor:pointer;position:relative;transition:background .15s,transform .12s}
+.mode-btn:active{transform:scale(.93)}
+.card.chat-mode .mode-btn{background:#f3efe6}
+
+.toast{position:fixed;left:50%;bottom:210px;transform:translateX(-50%) translateY(10px);background:#0f0e0f;color:#ffc93c;padding:8px 15px;border-radius:99px;font:700 13px Rubik,Arial,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <span class="pill" id="modeBadge">Режим: Побажання</span>
+  <button type="button" class="pill gold" id="friendSay">💬 Друг каже</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="card-wrap">
+  <canvas class="me-cat" id="meCat" width="192" height="132" aria-hidden="true"></canvas>
+  <div class="card" id="card">
+    <div class="head-row">
+      <span class="head-title" id="headTitle">Ваше побажання в шапку</span>
+      <span class="counter" id="counter"></span>
+    </div>
+    <div class="chips" id="chips" hidden>
+      <button type="button" data-t="З Новим 2027 роком! 🎄">З Новим! 🎄</button>
+      <button type="button" data-t="Тост за нашу компанію! 🥂">Тост! 🥂</button>
+      <button type="button" data-t="Люблю вас усіх! ❤️">Люблю! ❤️</button>
+      <button type="button" data-t="А хто з'їв усе олів'є? 😄">Де олів'є? 😄</button>
+    </div>
+    <input class="field" id="field" type="text" maxlength="200" placeholder="Напишіть щось тепле на 2027…" autocomplete="off">
+    <div class="actions">
+      <button type="button" class="main-btn" id="sendBtn">Кинути в шапку</button>
+      <button type="button" class="mode-btn" id="toggleBtn" aria-label="Перемкнути на чат" title="Чат за столом">💬</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { INK, drawCat, drawFace, drawPaw, drawRadio, garland, on, pawAt, radioAt } from "./js/paint.js";
+import { drawBack, drawFrameOf, drawGarlandOf, drawHatOf, drawTableOf, drawTreeOf, hangOf, paneOf } from "./js/rooms.js";
+import { drawSky } from "./js/view.js";
+import { seat } from "./js/scene.js";
+import { lookOf, randomCat } from "./js/cats.js";
+import { B } from "./js/brush.js";
+
+const NAMES = ["Ярослав","Софія","Денис","Оля","Тарас","Іра","Андрій"];
+const DEMO_PHRASES = [
+  "Усіх із 2027! Наливаємо! 🥂",
+  "Люблю вас усіх! ❤️",
+  "А хто з'їв усе олів'є? 😄",
+  "Команда, фото о 23:55! 📸",
+  "Де мої мандарини? 🍊",
+  "Тост за мир і перемогу! ✨",
+  "Урааа, скоро північ! 🎉",
+  "Хто ще не кинув побажання?"
+];
+
+let seed = 2027;
+const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 13), 1540483477) >>> 0) / 4294967296);
+const CATS = NAMES.map((name, i) => ({
+  id: i, name, look: lookOf(randomCat(rnd)), phase: rnd() * 6.28
+}));
+const ME = CATS[0];
+const FRIENDS = CATS.slice(1);
+
+// Автовизначення кольору й емоції плашки за текстом
+function classify(text) {
+  const s = text.toLowerCase();
+  if (/[❤️♥💕🥰😍]|любл|обійм|цілу|мил|дяку|кращ/.test(s)) return { bg: "#ffe8f0", border: "#c92a5d", mood: "love" };
+  if (/[🥂🎉🎄✨🍾]|тост|нов|2027|ура|налив|шамп|свят|перемог/.test(s)) return { bg: "#fff3c4", border: "#b87400", mood: "laugh" };
+  if (/\?|хто|де |коли|чому|як /.test(s)) return { bg: "#eef6ff", border: "#2a5d9c", mood: "wink" };
+  return { bg: "#fffdf5", border: INK, mood: "meow" };
+}
+
+const canvas = document.getElementById("c");
+const g = canvas.getContext("2d");
+const meCanvas = document.getElementById("meCat");
+const mg = meCanvas.getContext("2d");
+const cardEl = document.getElementById("card");
+const headTitle = document.getElementById("headTitle");
+const counterEl = document.getElementById("counter");
+const chipsEl = document.getElementById("chips");
+const fieldEl = document.getElementById("field");
+const sendBtn = document.getElementById("sendBtn");
+const toggleBtn = document.getElementById("toggleBtn");
+const modeBadge = document.getElementById("modeBadge");
+const toastEl = document.getElementById("toast");
+
+const H = 844;
+let W = 390, DPR = Math.min(devicePixelRatio || 1, 2);
+let mode = "wish"; // Завжди при заході/оновленні відкриваємо саме «Побажання»!
+let wishesInHat = 6;
+let speech = new Map(); // id -> { text, bg, border, mood, born, life }
+let meMoodUntil = 0, meMood = null;
+let toastTimer = 0;
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+}
+
+function setMode(next) {
+  mode = next;
+  const isChat = mode === "chat";
+  cardEl.classList.toggle("chat-mode", isChat);
+  chipsEl.hidden = !isChat;
+  headTitle.textContent = isChat ? "💬 Сказати столу" : "Ваше побажання в шапку";
+  fieldEl.placeholder = isChat ? "Напишіть коротку фразу…" : "Напишіть щось тепле на 2027…";
+  fieldEl.maxLength = isChat ? 80 : 200;
+  fieldEl.value = "";
+  counterEl.textContent = isChat ? "0/80" : "";
+  sendBtn.textContent = isChat ? "Сказати" : "Кинути в шапку";
+  // На тому самому місці значок міняється з 💬 на 🎩 і навпаки!
+  toggleBtn.textContent = isChat ? "🎩" : "💬";
+  toggleBtn.title = isChat ? "Повернутись до побажань" : "Чат за столом";
+  toggleBtn.setAttribute("aria-label", toggleBtn.title);
+  modeBadge.textContent = isChat ? "Режим: Чат 💬" : "Режим: Побажання 🎩";
+}
+setMode("wish");
+
+toggleBtn.onclick = () => {
+  setMode(mode === "wish" ? "chat" : "wish");
+  fieldEl.focus();
+};
+
+fieldEl.oninput = () => {
+  if (mode === "chat") counterEl.textContent = `${fieldEl.value.length}/80`;
+};
+
+function sayAs(catId, text) {
+  const clean = text.trim().slice(0, 80);
+  if (!clean) return;
+  const style = classify(clean);
+  const now = performance.now();
+  speech.set(catId, { text: clean, ...style, born: now, life: 6200 });
+  if (catId === 0) { meMood = style.mood; meMoodUntil = now + 2600; }
+}
+
+function send() {
+  const text = fieldEl.value.trim();
+  if (!text) { fieldEl.focus(); return; }
+  if (mode === "wish") {
+    wishesInHat++;
+    fieldEl.value = "";
+    showToast(`Побажання в шапці! (Усього: ${wishesInHat}) 🎩`);
+    meMood = "love"; meMoodUntil = performance.now() + 1800;
+  } else {
+    sayAs(0, text);
+    fieldEl.value = "";
+    counterEl.textContent = "0/80";
+    // Для живого тесту через 1.4 с хтось із друзів відповість!
+    setTimeout(() => {
+      const f = FRIENDS[Math.floor(Math.random() * FRIENDS.length)];
+      const replies = ["Підтримую! 🥂", "Ха-ха, точно! 😄", "І я за! ❤️", "Оце настрій! 🎉", "А де олів'є?"];
+      sayAs(f.id, replies[Math.floor(Math.random() * replies.length)]);
+    }, 1400);
+  }
+}
+
+sendBtn.onclick = send;
+fieldEl.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+chipsEl.querySelectorAll("button").forEach((b) => {
+  b.onclick = () => { sayAs(0, b.dataset.t); };
+});
+
+let demoIdx = 0;
+document.getElementById("friendSay").onclick = () => {
+  const f = FRIENDS[demoIdx % FRIENDS.length];
+  sayAs(f.id, DEMO_PHRASES[demoIdx % DEMO_PHRASES.length]);
+  demoIdx++;
+};
+
+// Через 0.8 с після відкриття покажемо 2 живі приклади плашок біля рота
+setTimeout(() => {
+  sayAs(1, "Люблю вас! ❤️");
+  sayAs(3, "Тост за 2027! 🥂");
+}, 800);
+
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = Math.max(360, Math.round((innerWidth / innerHeight) * H));
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+}
+resize();
+addEventListener("resize", resize);
+
+function wrapText(text, maxW) {
+  g.font = "700 13px Rubik,Arial";
+  const words = text.split(/\s+/), lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (g.measureText(test).width > maxW && line) { lines.push(line); line = w; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 3);
+}
+
+/** Кольорова плашка прямо під ротиком (Варіант Б) або над ротиком для свого котика внизу. */
+function drawBubble(mouthX, mouthY, text, { bg, border }, { fromBottom = true, alpha = 1, pop = 1 } = {}) {
+  g.save();
+  g.globalAlpha = alpha;
+  const lines = wrapText(text, 170);
+  g.font = "700 13px Rubik,Arial"; g.textAlign = "center";
+  const tw = Math.max(...lines.map((l) => g.measureText(l).width));
+  const w = Math.max(64, tw + 24), lh = 17, h = lines.length * lh + 15, r = 13;
+  const bx = Math.max(10, Math.min(W - w - 10, mouthX - w / 2));
+  const by = fromBottom ? mouthY + 12 : mouthY - 12 - h;
+  const ax = Math.max(bx + r + 4, Math.min(bx + w - r - 16, mouthX - 6));
+
+  // Легкий пружинний масштаб при появі
+  g.translate(mouthX, mouthY); g.scale(pop, pop); g.translate(-mouthX, -mouthY);
+  g.fillStyle = bg; g.strokeStyle = border; g.lineWidth = 2.6; g.lineJoin = "round";
+  g.beginPath();
+  if (fromBottom) {
+    // Плашка прямо під ротиком, короткий трикутничок вказує в рот!
+    g.moveTo(bx + r, by);
+    g.lineTo(ax, by);
+    g.lineTo(mouthX, mouthY);
+    g.lineTo(ax + 12, by);
+    g.arcTo(bx + w, by, bx + w, by + h, r);
+    g.arcTo(bx + w, by + h, bx, by + h, r);
+    g.arcTo(bx, by + h, bx, by, r);
+    g.arcTo(bx, by, bx + r, by, r);
+  } else {
+    // Для твого котика внизу: плашка над ним, трикутничок прямо в ротик
+    g.moveTo(bx + r, by);
+    g.arcTo(bx + w, by, bx + w, by + h, r);
+    g.arcTo(bx + w, by + h, ax + 12, by + h, r);
+    g.lineTo(ax + 12, by + h);
+    g.lineTo(mouthX, mouthY);
+    g.lineTo(ax, by + h);
+    g.arcTo(bx, by + h, bx, by, r);
+    g.arcTo(bx, by, bx + r, by, r);
+  }
+  g.closePath();
+  g.fill(); g.stroke();
+  g.fillStyle = INK;
+  lines.forEach((l, i) => g.fillText(l, bx + w / 2, by + 19 + i * lh));
+  g.restore();
+}
+
+function drawMeCorner(now) {
+  mg.setTransform(2, 0, 0, 2, 0, 0);
+  mg.clearRect(0, 0, 96, 66);
+  const mood = now < meMoodUntil ? meMood : null;
+  mg.save(); mg.beginPath(); mg.rect(0, 0, 96, 56); mg.clip();
+  on(mg, 29, () => {
+    mg.save(); mg.translate(48, 34); mg.scale(0.3, 0.3);
+    drawCat(ME.look); drawFace(ME.look, { mood, look: [-0.3, -0.3] });
+    mg.restore();
+  });
+  mg.restore();
+  on(mg, 29, () => { for (const k of [-1, 1]) drawPaw(ME.look, 48 + k * 24, 57, 0.32); });
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const sec = now / 1000;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const cord = hangOf(21, 66), o = paneOf(21, W, cord);
+  g.fillStyle = "#7a5cff"; g.fillRect(0, 0, W, H);
+  on(g, 29, () => { drawBack(g, 21, W, o); drawSky(g, o, sec, false, -1, 1); drawFrameOf(g, 21, W, o); drawGarlandOf(g, 6, garland(W, cord)); });
+  drawTreeOf(g, 2, W);
+
+  // Очищаємо старі фрази
+  for (const [id, sp] of speech) if (now - sp.born > sp.life) speech.delete(id);
+
+  const seats = seat(FRIENDS.length, W).map((p, i) => ({ ...p, cat: FRIENDS[i] }));
+  seats.sort((a, b) => b.row - a.row);
+
+  on(g, 29, () => {
+    for (const p of seats) {
+      const sp = speech.get(p.cat.id);
+      const bob = Math.sin(sec * 1.6 + p.cat.phase) * 1.1;
+      const hop = sp && now - sp.born < 380 ? Math.sin(((now - sp.born) / 380) * Math.PI) * 9 : 0;
+      g.save(); g.translate(p.x, p.t + bob - hop); g.scale(p.s, p.s);
+      drawCat(p.cat.look);
+      drawFace(p.cat.look, { mood: sp ? sp.mood : null, look: [0, 0.1] });
+      g.restore();
+    }
+  });
+  for (const p of seats) {
+    g.font = "700 12px Rubik,Arial"; const w = g.measureText(p.cat.name).width + 14;
+    B(g, p.x - w / 2, p.t - 48, w, 20, "#ffffff", 0, 10);
+    g.fillStyle = INK; g.textAlign = "center"; g.fillText(p.cat.name, p.x, p.t - 34);
+  }
+  drawTableOf(g, 5, W, H);
+  on(g, 29, () => {
+    const [rx, ry] = radioAt(W); drawRadio(rx, ry, false, 0);
+    for (const p of seats) if (p.row === 0) for (const q of [-1, 1]) drawPaw(p.cat.look, ...pawAt(W, p, q), p.s);
+  });
+  drawHatOf(g, 4, W / 2, 544, wishesInHat);
+
+  // Малюємо кольорові плашки прямо під ротиками друзів (Варіант Б)
+  for (const p of seats) {
+    const sp = speech.get(p.cat.id);
+    if (!sp) continue;
+    const age = now - sp.born, rem = sp.life - age;
+    const alpha = Math.min(1, age / 180, rem / 500);
+    const pop = age < 220 ? 0.72 + 0.28 * Math.sin((age / 220) * (Math.PI / 2)) : 1;
+    drawBubble(p.x, p.t + 40, sp.text, sp, { fromBottom: true, alpha, pop });
+  }
+
+  // Твоя власна плашка над твоїм котиком справа внизу
+  const mySp = speech.get(0);
+  if (mySp) {
+    const r = meCanvas.getBoundingClientRect();
+    const mx = ((r.left + r.width * 0.48) / innerWidth) * W;
+    const my = ((r.top + r.height * 0.48) / innerHeight) * H;
+    const age = now - mySp.born, rem = mySp.life - age;
+    const alpha = Math.min(1, age / 180, rem / 500);
+    const pop = age < 220 ? 0.72 + 0.28 * Math.sin((age / 220) * (Math.PI / 2)) : 1;
+    drawBubble(mx, my, mySp.text, mySp, { fromBottom: false, alpha, pop });
+  }
+
+  drawMeCorner(now);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
